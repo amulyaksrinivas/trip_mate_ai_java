@@ -1,0 +1,8 @@
+target/
+data/
+oracleJdk-*/
+.idea/
+*.iml
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#103d3a" />
+    <meta
+      name="description"
+      content="Discover destinations, plan smarter, and travel within your budget with TripMate AI."
+    />
+    <title>TripMate AI | Your journey, intelligently planned</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/assets/app.css" />
+  </head>
+  <body>
+    <header class="site-header">
+      <a
+        class="brand"
+        href="#home"
+        data-page="home"
+        aria-label="TripMate AI home"
+        ><span class="brand-mark">t</span
+        ><span>tripmate<span class="brand-ai">.ai</span></span></a
+      >
+      <nav class="main-nav" aria-label="Main navigation">
+        <button class="nav-link active" data-page="home">Home</button>
+        <button class="nav-link" data-page="explore">Explore</button>
+        <button class="nav-link" data-page="planner">Plan a trip</button>
+        <button class="nav-link nav-trips" data-page="trips">My trips</button>
+      </nav>
+      <div class="header-actions">
+        <button
+          class="icon-button wishlist-shortcut"
+          data-page="wishlist"
+          aria-label="Wishlist"
+          title="Wishlist"
+        >
+          ♡
+        </button>
+        <a class="admin-login-link" href="/admin/login" data-page="admin/login"
+          >Admin</a
+        >
+        <button class="button button-dark header-login" id="accountButton">
+          Sign in <span aria-hidden="true">↗</span>
+        </button>
+        <button
+          class="mobile-menu"
+          id="mobileMenu"
+          aria-label="Open navigation"
+        >
+          ☰
+        </button>
+      </div>
+    </header>
+
+    <main id="homeView">
+      <section class="hero-section">
+        <div
+          class="hero-image"
+          role="img"
+          aria-label="Sunrise over a mountain lake"
+        ></div>
+        <div class="hero-content">
+          <div class="eyebrow light-eyebrow">
+            <span></span> YOUR NEXT CHAPTER STARTS HERE
+          </div>
+          <h1>Your journey,<br /><em>intelligently</em> planned.</h1>
+          <p>
+            Discover places that feel like you. Make every rupee go further.
+            Leave the planning to us.
+          </p>
+          <div class="hero-actions">
+            <button class="button button-coral" data-page="planner">
+              Plan my trip <span>↗</span>
+            </button>
+            <button class="button button-glass" data-page="explore">
+              Explore destinations <span>⌄</span>
+            </button>
+          </div>
+          <div class="hero-note">
+            <span class="avatar-stack"><i>✦</i><i>✧</i><i>◒</i></span
+            ><span
+              ><strong>Made for the way you travel</strong
+              ><small>Thoughtful plans. Realistic budgets.</small></span
+            >
+          </div>
+        </div>
+        <div class="hero-caption">
+          <span>WESTERN GHATS, INDIA</span
+          ><span>12° 25' N &nbsp; 75° 44' E</span>
+        </div>
+        <div class="hero-index">01 <span>/ 04</span></div>
+      </section>
+
+      <section class="quick-search-wrap content-width">
+        <form class="quick-search" id="heroSearchForm">
+          <label class="search-field"
+            ><span class="field-icon">⌕</span
+            ><span
+              ><small>WHERE TO?</small
+              ><input
+                id="heroSearch"
+                placeholder="Try Coorg, Hampi, the coast..."
+                autocomplete="off" /></span
+          ></label>
+          <label class="search-field search-date"
+            ><span class="field-icon">▦</span
+            ><span
+              ><small>WHEN?</small><input id="heroDate" type="month" /></span
+          ></label>
+          <label class="search-field search-travelers"
+            ><span class="field-icon">♙</span
+            ><span
+              ><small>WHO'S GOING?</small
+              ><select id="heroTravelers">
+                <option value="1">Just me</option>
+                <option value="2">2 travelers</option>
+                <option value="3">3 travelers</option>
+                <option value="4">4 travelers</option>
+                <option value="5">5+ travelers</option>
+              </select></span
+            ></label
+          >
+          <button class="button button-green search-submit" type="submit">
+            Find my place <span>↗</span>
+          </button>
+        </form>
+      </section>
+
+      <section class="section-block content-width destination-section">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">A LITTLE INSPIRATION</div>
+            <h2>Somewhere <em>good</em> is waiting.</h2>
+          </div>
+          <button class="text-link" data-page="explore">
+            See all places <span>↗</span>
+          </button>
+        </div>
+        <div class="destination-grid" id="featuredDestinations">
+          <div class="loading-line">Finding places worth the journey...</div>
+        </div>
+      </section>
+
+      <section class="editorial-band">
+        <div
+          class="editorial-image"
+          role="img"
+          aria-label="Travelers walking through a lush landscape"
+        ></div>
+        <div class="editorial-copy">
+          <div class="eyebrow light-eyebrow">LESS SCROLLING. MORE GOING.</div>
+          <h2>Big plans.<br /><em>Easy beginnings.</em></h2>
+          <p>
+            From your first idea to your last sunset, TripMate brings the pieces
+            together: places you'll love, a plan that fits, and the confidence
+            to go.
+          </p>
+          <button class="button button-outline-light" data-page="planner">
+            Build your itinerary <span>↗</span>
+          </button>
+        </div>
+        <div class="editorial-stamp">GO<br />WELL<br /><span>✳</span></div>
+      </section>
+
+      <section class="section-block content-width how-section">
+        <div class="section-heading">
+          <div>
+            <div class="eyebrow">YOUR TRAVEL, YOUR TERMS</div>
+            <h2>Three steps to <em>out there.</em></h2>
+          </div>
+          <p class="heading-aside">
+            A little context is all we need<br />to get you moving.
+          </p>
+        </div>
+        <div class="steps-grid">
+          <article class="step-item">
+            <span class="step-number">01</span>
+            <div class="step-icon">⌖</div>
+            <h3>Tell us what feels right</h3>
+            <p>
+              Share your dates, your budget, and the kind of trip you've been
+              dreaming about.
+            </p>
+          </article>
+          <article class="step-item">
+            <span class="step-number">02</span>
+            <div class="step-icon">✳</div>
+            <h3>Get a plan with purpose</h3>
+            <p>
+              Explore considered destinations and a day-by-day itinerary shaped
+              around you.
+            </p>
+          </article>
+          <article class="step-item">
+            <span class="step-number">03</span>
+            <div class="step-icon">↗</div>
+            <h3>Go make it yours</h3>
+            <p>
+              Save your plans, share them with your crew, and take the scenic
+              route.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section class="feature-strip">
+        <div class="content-width feature-strip-inner">
+          <div>
+            <span>01</span><strong>Budget-aware, always</strong
+            ><small>Plans that respect your number.</small>
+          </div>
+          <div>
+            <span>02</span><strong>Made for your people</strong
+            ><small>Solo days to group getaways.</small>
+          </div>
+          <div>
+            <span>03</span><strong>Room to wander</strong
+            ><small>Hidden gems beyond the obvious.</small>
+          </div>
+          <div>
+            <span>04</span><strong>Ready when you are</strong
+            ><small>Save, share, and take off.</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="section-block content-width quote-section">
+        <div class="quote-mark">“</div>
+        <blockquote>
+          We stopped debating the details and started looking forward to the
+          trip. The whole plan just <em>clicked.</em>
+        </blockquote>
+        <div class="quote-byline">
+          <span class="quote-avatar">A</span
+          ><span
+            ><strong>Ananya R.</strong
+            ><small>3 days in the Western Ghats</small></span
+          ><span class="quote-stars">★★★★★</span>
+        </div>
+      </section>
+    </main>
+
+    <main id="appView" class="app-view content-width" hidden></main>
+
+    <footer class="site-footer">
+      <div class="content-width footer-main">
+        <div class="footer-brand">
+          <a class="brand brand-light" href="#home" data-page="home"
+            ><span class="brand-mark">t</span
+            ><span>tripmate<span class="brand-ai">.ai</span></span></a
+          >
+          <p>Go a little further.<br />We'll help with the how.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <strong>Explore</strong
+            ><button data-page="explore">Destinations</button
+            ><button data-page="planner">Trip planner</button
+            ><button data-page="budget">Budget guide</button>
+          </div>
+          <div>
+            <strong>Your space</strong
+            ><button data-page="trips">My trips</button
+            ><button data-page="wishlist">Wishlist</button
+            ><button data-page="profile">Profile</button>
+          </div>
+          <div>
+            <strong>Get inspired</strong
+            ><button data-page="assistant">Ask TripMate</button
+            ><button data-page="attractions">Nearby places</button
+            ><button data-page="checklist">Travel checklist</button>
+          </div>
+        </div>
+      </div>
+      <div class="content-width footer-bottom">
+        <span>© 2026 TripMate AI</span><span>Made for good journeys.</span
+        ><button id="footerSignIn">Account ↗</button>
+      </div>
+    </footer>
+
+    <div class="modal-shell" id="authModal" aria-hidden="true">
+      <div class="modal-backdrop" data-close-modal></div>
+      <section
+        class="auth-panel"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="authTitle"
+      >
+        <button class="modal-close" data-close-modal aria-label="Close">
+          ×
+        </button>
+        <div class="eyebrow">YOUR NEXT CHAPTER</div>
+        <h2 id="authTitle">Welcome <em>back.</em></h2>
+        <p id="authSubtitle">Sign in to keep your trips close.</p>
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-auth-mode="login">Sign in</button
+          ><button class="auth-tab" data-auth-mode="register">
+            Create account
+          </button>
+        </div>
+        <form id="authForm">
+          <label class="form-label" id="nameField" hidden
+            >Your name<input
+              name="name"
+              autocomplete="name"
+              minlength="2"
+              maxlength="100" /></label
+          ><label class="form-label"
+            >Email address<input
+              name="email"
+              type="email"
+              required
+              autocomplete="email" /></label
+          ><label class="form-label"
+            >Password<input
+              name="password"
+              type="password"
+              required
+              minlength="8"
+              autocomplete="current-password" /></label
+          ><label class="form-label" id="confirmPasswordField" hidden
+            >Confirm password<input
+              name="confirmPassword"
+              type="password"
+              minlength="8"
+              autocomplete="new-password"
+          /></label>
+          <div class="form-error" id="authError" role="alert"></div>
+          <button class="button button-green form-submit" type="submit">
+            <span id="authSubmitText">Sign in</span><span>↗</span>
+          </button>
+        </form>
+        <small class="auth-footnote"
+          >Your password is encrypted and never shared.</small
+        >
+      </section>
+    </div>
+    <div class="toast-message" id="toast" role="status"></div>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/assets/app.js"></script>
+  </body>
+</html>
