@@ -1,0 +1,34 @@
+TRIPMATE AI - PROJECT CHECK REPORT
+=================================
+
+What was checked:
+- Reviewed the supplied Spring Boot project structure, configuration, Java sources,
+  static HTML/CSS/JavaScript, and existing build diagnostic text.
+- Ran `node --check` on `src/main/resources/static/assets/app.js`: PASSED.
+- Inspected `NotificationService.java`: the current file has a valid closing class
+  structure and does not contain the extra trailing declaration that the old
+  build-errors.txt reports at line 85.
+- The supplied `build-errors.txt` is therefore stale and has been removed from this
+  cleaned package, along with temporary diagnostic files.
+
+Important verification limitation:
+- A full Maven/Spring Boot compile and runtime/database test could not be performed
+  in this environment because Maven is not installed and dependency downloads are
+  unavailable. No claim is made that the full application has passed runtime tests.
+- No application architecture, framework, database schema, or existing feature
+  implementation was intentionally changed.
+
+How to verify on Windows:
+1. Extract this ZIP.
+2. Open the extracted `TripMate AI` folder in VS Code.
+3. Open Terminal > New Terminal.
+4. Run: mvn clean test
+5. If it succeeds, run: mvn spring-boot:run
+6. Open: http://localhost:8080
+
+If `mvn` is not recognized, install Apache Maven and ensure `mvn -version` works.
+Use JDK 17 or later as described in README.md.
+
+Database:
+- The existing H2 database files from the uploaded project are preserved under data/.
+- Keep a backup of data/ before running schema or database maintenance commands.

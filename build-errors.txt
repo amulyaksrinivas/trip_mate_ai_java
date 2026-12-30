@@ -1,0 +1,11 @@
+2:[ERROR] COMPILATION ERROR : 
+3:[ERROR] /C:/Users/Win/OneDrive/Desktop/TripMate AI/src/main/java/com/tripmate/service/NotificationService.java:[85,1] class, interface, enum, or record expected
+4:[ERROR] Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.16.0:compile (default-compile) on project tripmate-ai: Compilation failure
+5:[ERROR] /C:/Users/Win/OneDrive/Desktop/TripMate AI/src/main/java/com/tripmate/service/NotificationService.java:[85,1] class, interface, enum, or record expected
+6:[ERROR] -> [Help 1]
+7:[ERROR] 
+8:[ERROR] To see the full stack trace of the errors, re-run Maven with the -e switch.
+9:[ERROR] Re-run Maven using the -X switch to enable full debug logging.
+10:[ERROR] 
+11:[ERROR] For more information about the errors and possible solutions, please read the following articles:
+12:[ERROR] [Help 1] http://cwiki.apache.org/confluence/display/MAVEN/MojoFailureException
