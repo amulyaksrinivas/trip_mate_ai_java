@@ -2,12 +2,22 @@ package com.tripmate.service;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.tripmate.entity.Accommodation;
 import com.tripmate.entity.AppUser;
 import com.tripmate.entity.Destination;
+import com.tripmate.entity.ItineraryActivity;
+import com.tripmate.entity.ItineraryDay;
+import com.tripmate.entity.RecentlyViewed;
 import com.tripmate.entity.SavedDestination;
+import com.tripmate.entity.Transportation;
 import com.tripmate.entity.Trip;
+import com.tripmate.repository.AccommodationRepository;
 import com.tripmate.repository.DestinationRepository;
+import com.tripmate.repository.ItineraryActivityRepository;
+import com.tripmate.repository.ItineraryDayRepository;
+import com.tripmate.repository.RecentlyViewedRepository;
 import com.tripmate.repository.SavedDestinationRepository;
+import com.tripmate.repository.TransportationRepository;
 import com.tripmate.repository.TripRepository;
 import jakarta.transaction.Transactional;
 import jakarta.validation.constraints.DecimalMin;
@@ -16,12 +26,14 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -32,13 +44,32 @@ public class TravelService {
     private final TripRepository trips;
     private final SavedDestinationRepository savedDestinations;
     private final ObjectMapper mapper;
+    private final ItineraryDayRepository itineraryDays;
+    private final ItineraryActivityRepository itineraryActivities;
+    private final RecentlyViewedRepository recentlyViewed;
+    private final AccommodationRepository accommodations;
+    private final TransportationRepository transportation;
 
     public TravelService(DestinationRepository destinations, TripRepository trips,
             SavedDestinationRepository savedDestinations, ObjectMapper mapper) {
+        this(destinations, trips, savedDestinations, mapper, null, null, null, null, null);
+    }
+
+    @Autowired
+    public TravelService(DestinationRepository destinations, TripRepository trips,
+            SavedDestinationRepository savedDestinations, ObjectMapper mapper,
+            ItineraryDayRepository itineraryDays, ItineraryActivityRepository itineraryActivities,
+            RecentlyViewedRepository recentlyViewed, AccommodationRepository accommodations,
+            TransportationRepository transportation) {
         this.destinations = destinations;
         this.trips = trips;
         this.savedDestinations = savedDestinations;
         this.mapper = mapper;
+        this.itineraryDays = itineraryDays;
+        this.itineraryActivities = itineraryActivities;
+        this.recentlyViewed = recentlyViewed;
+        this.accommodations = accommodations;
+        this.transportation = transportation;
     }
 
     public List<Destination> destinations(String query, String category, Integer budget, Boolean hidden) {
@@ -74,6 +105,17 @@ public class TravelService {
         return results;
     }
 
+    @Transactional
+    public void recordView(AppUser user, long destinationId) {
+        if (user == null || recentlyViewed == null) return;
+        Destination place = destinations.findById(destinationId).orElse(null);
+        if (place == null) return;
+        RecentlyViewed view = recentlyViewed.findByUserAndDestinationId(user, destinationId)
+                .orElseGet(() -> new RecentlyViewed(user, place));
+        view.setViewedAt(LocalDateTime.now());
+        recentlyViewed.save(view);
+    }
+
     public Map<String, Object> plan(PlanRequest request) {
         Destination place = destinations.findAll().stream()
                 .filter(item -> item.getName().equalsIgnoreCase(request.destination().trim())
@@ -86,22 +128,50 @@ public class TravelService {
         Map<String, Object> breakdown = budgetBreakdown(total);
         String[] places = place == null ? new String[]{"Old town walk", "Local market", "Scenic viewpoint"}
                 : place.getAttractions().split(",");
+        String accommodationPick = suggestStay(place, request.accommodationPreference(), travelers);
+        String transportPick = suggestTransport(place, request.transportationPreference());
         List<Map<String, Object>> itinerary = new ArrayList<>();
         LocalDate start = request.startDate() == null ? LocalDate.now().plusDays(14) : request.startDate();
         for (int day = 0; day < days; day++) {
+            String morningSpot = places[day % places.length].trim();
+            String afternoonSpot = places[(day + 1) % places.length].trim();
+            String eveningSpot = places[(day + 2) % places.length].trim();
             Map<String, Object> schedule = new LinkedHashMap<>();
             schedule.put("day", day + 1);
             schedule.put("date", start.plusDays(day).toString());
-            schedule.put("morning", places[day % places.length].trim() + " · 8:30 AM");
-            schedule.put("afternoon", places[(day + 1) % places.length].trim() + " · 1:00 PM");
-            schedule.put("evening", places[(day + 2) % places.length].trim() + " · 5:00 PM");
-            schedule.put("food", day % 2 == 0 ? "Try a locally loved breakfast spot and regional thali for lunch." : "Pick a neighborhood cafe, then explore the evening street-food lane.");
+            schedule.put("morning", morningSpot + " · 8:30 AM");
+            schedule.put("afternoon", afternoonSpot + " · 1:00 PM");
+            schedule.put("evening", eveningSpot + " · 5:00 PM");
+            schedule.put("sightseeing", morningSpot + " and " + afternoonSpot);
+            schedule.put("food", day % 2 == 0
+                    ? "Try a locally loved breakfast spot and regional thali for lunch."
+                    : "Pick a neighborhood cafe, then explore the evening street-food lane.");
+            schedule.put("restaurant", day % 2 == 0 ? "Local thali house near " + morningSpot
+                    : "Cafe and street-food lane near " + eveningSpot);
+            List<String> nearby = new ArrayList<>();
+            for (String spot : places) nearby.add(spot.trim());
+            schedule.put("nearbyAttractions", nearby);
+            schedule.put("accommodation", accommodationPick);
+            schedule.put("transport", transportPick);
             schedule.put("travelTip", "Start early and keep 30 minutes between stops for local transit.");
             schedule.put("dailyCost", Math.round(total / days));
+            Map<String, Object> dayExpenses = new LinkedHashMap<>();
+            dayExpenses.put("stay", Math.round(((Number) breakdown.get("Accommodation")).doubleValue() / days));
+            dayExpenses.put("food", Math.round(((Number) breakdown.get("Food")).doubleValue() / days));
+            dayExpenses.put("activities", Math.round((((Number) breakdown.get("Activities")).doubleValue()
+                    + ((Number) breakdown.get("Attraction entry fees")).doubleValue()) / days));
+            dayExpenses.put("transport", Math.round(((Number) breakdown.get("Transportation")).doubleValue() / days));
+            schedule.put("expenses", dayExpenses);
+            List<Map<String, Object>> activities = new ArrayList<>();
+            activities.add(activityRow("MORNING", morningSpot, "Sightseeing and photos", 0));
+            activities.add(activityRow("AFTERNOON", afternoonSpot, "Explore at a relaxed pace", 120));
+            activities.add(activityRow("EVENING", eveningSpot, "Sunset views and local food", 0));
+            schedule.put("activities", activities);
             itinerary.add(schedule);
         }
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("destination", request.destination());
+        response.put("startingLocation", request.startingLocation() == null ? "" : request.startingLocation());
         response.put("days", days);
         response.put("travelers", travelers);
         response.put("budget", request.budget());
@@ -110,10 +180,62 @@ public class TravelService {
         response.put("remaining", Math.round(request.budget() - total));
         response.put("fitsBudget", total <= request.budget());
         response.put("breakdown", breakdown);
+        response.put("expenses", breakdown);
         response.put("itinerary", itinerary);
         response.put("preferences", request.preferences() == null ? "" : request.preferences());
+        response.put("accommodationPreference", request.accommodationPreference() == null ? "" : request.accommodationPreference());
+        response.put("transportationPreference", request.transportationPreference() == null ? "" : request.transportationPreference());
+        response.put("suggestedStay", accommodationPick);
+        response.put("suggestedTransport", transportPick);
+        response.put("recommendations", total > request.budget()
+                ? budgetRecommendations(total, request.budget()) : List.of());
         response.put("note", "Estimates are planning guidance and can vary by season and booking time.");
         return response;
+    }
+
+    private Map<String, Object> activityRow(String slot, String title, String description, double cost) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("slot", slot);
+        row.put("title", title);
+        row.put("description", description);
+        row.put("estimatedCost", cost);
+        return row;
+    }
+
+    private List<String> budgetRecommendations(double total, double budget) {
+        List<String> tips = new ArrayList<>();
+        tips.add("You are about ₹" + Math.round(total - budget) + " over budget. Try a shorter trip, a budget stay, or train/bus travel.");
+        tips.add("Choose a homestay or budget lodge instead of a resort to save on accommodation.");
+        tips.add("Cut paid activities by one and pick free viewpoints for a relaxed day.");
+        return tips;
+    }
+
+    private String suggestStay(Destination place, String preference, int travelers) {
+        if (accommodations == null) return preference == null || preference.isBlank() ? "Comfortable local stay" : preference + " stay";
+        List<Accommodation> approved = place == null
+                ? accommodations.findByStatusOrderByGuestRatingDesc(Accommodation.STATUS_APPROVED)
+                : accommodations.findByDestinationIdAndStatusOrderByGuestRatingDesc(place.getId(), Accommodation.STATUS_APPROVED);
+        return approved.stream()
+                .filter(stay -> preference == null || preference.isBlank()
+                        || StayService.normalizeType(stay.getType()).contains(StayService.normalizeType(preference))
+                        || preference.equalsIgnoreCase("Any"))
+                .findFirst().map(Accommodation::getName)
+                .orElse(approved.isEmpty() ? "Local stay" : approved.get(0).getName());
+    }
+
+    private String suggestTransport(Destination place, String preference) {
+        if (transportation == null || place == null) {
+            return preference == null || preference.isBlank() ? "Compare flight, train and bus options" : preference;
+        }
+        List<Transportation> options = transportation.findByDestinationIdOrderByEstimatedCostAsc(place.getId());
+        return options.stream()
+                .filter(option -> preference == null || preference.isBlank()
+                        || option.getMode().equalsIgnoreCase(preference))
+                .findFirst()
+                .map(option -> option.getMode() + " from " + option.getFromLocation() + " (~₹"
+                        + Math.round(option.getEstimatedCost()) + ", "
+                        + TransportService.formatDuration(option.getDurationMinutes()) + ")")
+                .orElse(preference == null || preference.isBlank() ? "Compare flight, train and bus options" : preference);
     }
 
     public Map<String, Object> budget(BudgetRequest request) {
@@ -131,11 +253,13 @@ public class TravelService {
 
     private Map<String, Object> budgetBreakdown(double total) {
         Map<String, Object> categories = new LinkedHashMap<>();
-        categories.put("Transport", Math.round(total * 0.24));
-        categories.put("Stay", Math.round(total * 0.32));
+        categories.put("Transportation", Math.round(total * 0.24));
+        categories.put("Accommodation", Math.round(total * 0.32));
         categories.put("Food", Math.round(total * 0.22));
-        categories.put("Activities", Math.round(total * 0.14));
-        categories.put("Other", Math.round(total * 0.08));
+        categories.put("Attraction entry fees", Math.round(total * 0.06));
+        categories.put("Activities", Math.round(total * 0.08));
+        categories.put("Shopping", Math.round(total * 0.04));
+        categories.put("Miscellaneous", Math.round(total * 0.04));
         return categories;
     }
 
@@ -195,9 +319,11 @@ public class TravelService {
         Map<String, Object> plan = plan(request);
         try {
             String shareCode = UUID.randomUUID().toString().replace("-", "").substring(0, 12);
-            return trips.save(new Trip(user, request.destination(), request.days(), request.travelers(), request.budget(),
+            Trip saved = trips.save(new Trip(user, request.destination(), request.days(), request.travelers(), request.budget(),
                     ((Number) plan.get("estimatedTotal")).doubleValue(), request.startDate(), shareCode,
                     mapper.writeValueAsString(plan)));
+            persistItinerary(saved, plan);
+            return saved;
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Could not save the itinerary.", exception);
         }
@@ -211,10 +337,43 @@ public class TravelService {
         try {
             trip.update(request.destination(), request.days(), request.travelers(), request.budget(),
                     ((Number) plan.get("estimatedTotal")).doubleValue(), request.startDate(), mapper.writeValueAsString(plan));
-            return trips.save(trip);
+            Trip saved = trips.save(trip);
+            persistItinerary(saved, plan);
+            return saved;
         } catch (JsonProcessingException exception) {
             throw new IllegalStateException("Could not update the itinerary.", exception);
         }
+    }
+
+    private void persistItinerary(Trip trip, Map<String, Object> plan) {
+        if (itineraryDays == null) return;
+        if (!itineraryDays.findByTripIdOrderByDayNumberAsc(trip.getId()).isEmpty()) {
+            if (itineraryActivities != null) itineraryActivities.deleteByDayTripId(trip.getId());
+            itineraryDays.deleteByTripId(trip.getId());
+        }
+        Object rawItinerary = plan.get("itinerary");
+        if (!(rawItinerary instanceof List<?> itinerary)) return;
+        for (Object item : itinerary) {
+            if (!(item instanceof Map<?, ?> day)) continue;
+            int number = day.get("day") == null ? 1 : ((Number) day.get("day")).intValue();
+            LocalDate date = day.get("date") == null ? null : LocalDate.parse(String.valueOf(day.get("date")));
+            ItineraryDay savedDay = itineraryDays.save(new ItineraryDay(trip, number, date,
+                    asText(day.get("morning")), asText(day.get("afternoon")), asText(day.get("evening")),
+                    asText(day.get("food")), asText(day.get("travelTip")),
+                    day.get("dailyCost") == null ? 0 : ((Number) day.get("dailyCost")).doubleValue()));
+            if (itineraryActivities != null && day.get("activities") instanceof List<?> acts) {
+                for (Object act : acts) {
+                    if (!(act instanceof Map<?, ?> a)) continue;
+                    itineraryActivities.save(new ItineraryActivity(savedDay, asText(a.get("slot")),
+                            asText(a.get("title")), asText(a.get("description")),
+                            a.get("estimatedCost") == null ? 0 : ((Number) a.get("estimatedCost")).doubleValue()));
+                }
+            }
+        }
+    }
+
+    private String asText(Object value) {
+        return value == null ? "" : String.valueOf(value);
     }
 
     public List<Trip> trips(AppUser user) { return trips.findAllByOwnerOrderByCreatedAtDesc(user); }
@@ -223,6 +382,10 @@ public class TravelService {
     public void deleteTrip(AppUser user, long tripId) {
         Trip trip = trips.findByIdAndOwner(tripId, user)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Trip not found."));
+        if (itineraryDays != null) {
+            if (itineraryActivities != null) itineraryActivities.deleteByDayTripId(tripId);
+            itineraryDays.deleteByTripId(tripId);
+        }
         trips.delete(trip);
     }
 
@@ -257,9 +420,15 @@ public class TravelService {
         savedDestinations.delete(saved);
     }
 
-        public record PlanRequest(@NotBlank String destination, @Min(1) @Max(30) int days,
-            @Min(1) @Max(20) int travelers, @PositiveOrZero double budget, LocalDate startDate, String preferences) { }
-        public record BudgetRequest(@Min(1) @Max(60) int days, @Min(1) @Max(20) int travelers,
+    public record PlanRequest(@NotBlank String destination, @Min(1) @Max(30) int days,
+            @Min(1) @Max(20) int travelers, @PositiveOrZero double budget, LocalDate startDate, String preferences,
+            String startingLocation, String accommodationPreference, String transportationPreference, Integer rooms) {
+        public PlanRequest(String destination, int days, int travelers, double budget, LocalDate startDate, String preferences) {
+            this(destination, days, travelers, budget, startDate, preferences, null, null, null, null);
+        }
+    }
+
+    public record BudgetRequest(@Min(1) @Max(60) int days, @Min(1) @Max(20) int travelers,
             @DecimalMin("0.0") double dailySpend, @DecimalMin("0.0") double transport,
             @DecimalMin("0.0") double accommodation, @PositiveOrZero double budget) { }
 }

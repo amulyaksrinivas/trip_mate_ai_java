@@ -12,4 +12,7 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
     List<Review> findAllByOrderByCreatedAtDesc();
     List<Review> findAllByDestinationIdAndVisibleTrueOrderByCreatedAtDesc(Long destinationId);
     Optional<Review> findByUserAndDestinationId(AppUser user, Long destinationId);
+    List<Review> findAllByAccommodationIdAndVisibleTrueOrderByCreatedAtDesc(Long accommodationId);
+    Optional<Review> findByUserAndAccommodationId(AppUser user, Long accommodationId);
+    void deleteByAccommodationId(Long accommodationId);
 }

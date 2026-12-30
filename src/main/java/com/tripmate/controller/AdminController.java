@@ -257,7 +257,8 @@ public class AdminController {
         result.put("comment", review.getComment());
         result.put("visible", review.isVisible());
         result.put("createdAt", review.getCreatedAt());
-        result.put("destination", review.getDestination().getName());
+        result.put("destination", review.getDestination() != null ? review.getDestination().getName()
+                : (review.getAccommodation() != null ? review.getAccommodation().getName() : "—"));
         result.put("userName", review.getUser().getName());
         result.put("userEmail", review.getUser().getEmail());
         return result;

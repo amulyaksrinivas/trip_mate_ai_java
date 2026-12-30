@@ -5,6 +5,7 @@ import com.tripmate.entity.Destination;
 import com.tripmate.entity.Trip;
 import com.tripmate.entity.Review;
 import com.tripmate.repository.ReviewRepository;
+import com.tripmate.service.AssistantService;
 import com.tripmate.service.TravelService;
 import com.tripmate.service.TravelService.BudgetRequest;
 import com.tripmate.service.TravelService.PlanRequest;
@@ -29,10 +30,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class TravelController {
     private final TravelService travel;
     private final ReviewRepository reviews;
+    private final AssistantService assistant;
 
-    public TravelController(TravelService travel, ReviewRepository reviews) {
+    public TravelController(TravelService travel, ReviewRepository reviews, AssistantService assistant) {
         this.travel = travel;
         this.reviews = reviews;
+        this.assistant = assistant;
     }
 
     @GetMapping("/destinations")
@@ -43,7 +46,13 @@ public class TravelController {
     }
 
     @GetMapping("/destinations/{id}")
-    public Destination destination(@PathVariable long id) { return travel.destination(id); }
+    public Destination destination(@PathVariable long id, Authentication authentication) {
+        Destination place = travel.destination(id);
+        if (authentication != null && authentication.getPrincipal() instanceof AppUser user) {
+            travel.recordView(user, id);
+        }
+        return place;
+    }
 
     @GetMapping("/destinations/{id}/attractions")
     public List<Map<String, Object>> attractions(@PathVariable long id) { return travel.attractions(id); }
@@ -55,7 +64,11 @@ public class TravelController {
     public Map<String, Object> budget(@Valid @RequestBody BudgetRequest request) { return travel.budget(request); }
 
     @PostMapping("/chat")
-    public Map<String, Object> chat(@Valid @RequestBody ChatRequest request) { return travel.chat(request.message()); }
+    public Map<String, Object> chat(@Valid @RequestBody ChatRequest request, Authentication authentication) {
+        AppUser user = authentication != null && authentication.getPrincipal() instanceof AppUser principal
+                ? principal : null;
+        return assistant.chat(user, request.message(), "default");
+    }
 
     @GetMapping("/destinations/{id}/reviews")
     public List<Map<String, Object>> destinationReviews(@PathVariable long id) {

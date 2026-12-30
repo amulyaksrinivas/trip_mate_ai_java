@@ -47,6 +47,21 @@ public class Destination {
     @Column(nullable = false, length = 800)
     private String attractions;
 
+    @Column
+    private Double latitude;
+
+    @Column
+    private Double longitude;
+
+    @Column(length = 400)
+    private String tags;
+
+    @Column(nullable = false, columnDefinition = "integer default 3")
+    private int idealDays = 3;
+
+    @Column(nullable = false, columnDefinition = "integer default 50")
+    private int popularity = 50;
+
     protected Destination() { }
 
     public Destination(String name, String region, String category, String description, String imageUrl,
@@ -76,6 +91,16 @@ public class Destination {
     public double getRating() { return rating; }
     public boolean isHiddenGem() { return hiddenGem; }
     public String getAttractions() { return attractions; }
+    public Double getLatitude() { return latitude; }
+    public void setLatitude(Double latitude) { this.latitude = latitude; }
+    public Double getLongitude() { return longitude; }
+    public void setLongitude(Double longitude) { this.longitude = longitude; }
+    public String getTags() { return tags; }
+    public void setTags(String tags) { this.tags = tags; }
+    public int getIdealDays() { return idealDays; }
+    public void setIdealDays(int idealDays) { this.idealDays = idealDays; }
+    public int getPopularity() { return popularity; }
+    public void setPopularity(int popularity) { this.popularity = popularity; }
 
     public void update(String name, String region, String category, String description, String imageUrl,
             String bestTime, int estimatedCost, double rating, boolean hiddenGem, String attractions) {

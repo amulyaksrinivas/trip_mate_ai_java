@@ -48,27 +48,25 @@ async function loadDestinations() {
   catch (error) { toastMessage(error.message); state.destinations = []; }
   return state.destinations;
 }
-function setPage(page) {
+function syncUrlForPage(page, options = {}) {
+  if (options.fromPopState) return;
+  const targetPath = page === 'home' ? '/' : '/' + page;
+  if (location.pathname !== targetPath) {
+    if (options.replace) history.replaceState({ page }, '', targetPath);
+    else history.pushState({ page }, '', targetPath);
+  }
+}
+function setPage(page, options = {}) {
   state.page = page;
-  if (page === 'login') { openAuth('login'); history.replaceState({}, '', '/login'); return; }
-  if (page === 'register') { openAuth('register'); history.replaceState({}, '', '/register'); return; }
-  if (page === 'admin/login') { openAuth('admin-login'); history.replaceState({}, '', '/admin/login'); return; }
-  if (page === 'admin/dashboard') {
-    history.replaceState({}, '', '/admin/dashboard');
-  } else if (page === 'user/dashboard') {
-    history.replaceState({}, '', '/user/dashboard');
-  } else if (page.startsWith('admin/')) {
-    history.replaceState({}, '', '/' + page);
+  if (page === 'login') { openAuth('login', options); return; }
+  if (page === 'register') { openAuth('register', options); return; }
+  if (page === 'admin/login') { openAuth('admin-login', options); return; }
+  if (authModal.classList.contains('open')) closeAuth(true);
+  if (['home', 'explore', 'stays', 'planner', 'trips', 'bookings', 'wishlist', 'profile', 'budget', 'assistant', 'attractions', 'checklist', 'user/dashboard', 'admin/dashboard', 'admin/users', 'admin/destinations', 'admin/attractions', 'admin/stays', 'admin/trips', 'admin/reviews'].includes(page)) {
+    syncUrlForPage(page, options);
   }
   document.querySelectorAll('.nav-link').forEach(link => link.classList.toggle('active', link.dataset.page === page));
   document.querySelector('.main-nav').classList.remove('open');
-  if (page === 'admin/dashboard') return renderAdminDashboard();
-  if (page === 'admin/users') return renderAdminUsers();
-  if (page === 'admin/destinations') return renderAdminDestinations();
-  if (page === 'admin/attractions') return renderAdminAttractions();
-  if (page === 'admin/trips') return renderAdminTrips();
-  if (page === 'admin/reviews') return renderAdminReviews();
-  if (page === 'user/dashboard') return renderUserDashboard();
   if (page === 'home') {
     homeView.hidden = false;
     appView.hidden = true;
@@ -78,12 +76,22 @@ function setPage(page) {
   homeView.hidden = true;
   appView.hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
+  if (page === 'admin/dashboard') return renderAdminDashboard();
+  if (page === 'admin/users') return renderAdminUsers();
+  if (page === 'admin/destinations') return renderAdminDestinations();
+  if (page === 'admin/attractions') return renderAdminAttractions();
+  if (page === 'admin/stays') return renderAdminStays();
+  if (page === 'admin/trips') return renderAdminTrips();
+  if (page === 'admin/reviews') return renderAdminReviews();
+  if (page === 'user/dashboard') return renderUserDashboard();
   renderPage(page);
 }
 async function renderPage(page) {
   appView.innerHTML = '<div class="loading-line">Putting the details together...</div>';
-  if (['explore', 'planner', 'attractions', 'checklist', 'dashboard'].includes(page) && !state.destinations.length) await loadDestinations();
+  if (['explore', 'stays', 'planner', 'attractions', 'checklist', 'dashboard'].includes(page) && !state.destinations.length) await loadDestinations();
   if (page === 'explore') return renderExplore();
+  if (page === 'stays') return renderStays();
+  if (page === 'bookings') return renderBookings();
   if (page === 'planner') return renderPlanner();
   if (page === 'budget') return renderBudget();
   if (page === 'assistant') return renderAssistant();
@@ -321,35 +329,50 @@ async function renderDashboard() {
   appView.innerHTML = `${pageHeading('YOUR TRAVEL DESK', `Good to see you, <em>${escapeHtml(me.name.split(' ')[0])}.</em>`, 'Your next idea is closer than you think.', '<button class="button button-green" data-page="planner">Plan a new trip <span>↗</span></button>')}<div class="stat-row"><div class="stat-box"><span>Saved trips</span><strong>${trips.length}</strong></div><div class="stat-box"><span>Wishlist places</span><strong>${wishlist.length}</strong></div><div class="stat-box"><span>Travel guide</span><strong>Ready</strong></div></div><div class="page-layout"><section><div class="section-heading"><div><div class="eyebrow">PICK UP WHERE YOU LEFT OFF</div><h2 style="font-size:29px">Your <em style="color:var(--coral)">upcoming trips.</em></h2></div><button class="text-link" data-page="trips">All trips ↗</button></div>${trips.length ? `<div class="trip-list">${trips.slice(0,3).map(trip => `<article class="trip-item"><div><h3>${escapeHtml(trip.destination)}</h3><p>${trip.days} days · ${money(trip.estimatedCost)} estimated</p></div><button class="small-action" data-action="share-trip" data-code="${escapeHtml(trip.shareCode)}">Share ↗</button></article>`).join('')}</div>` : '<p class="form-hint">Your saved trip plans will find a home here.</p>'}</section><aside class="side-panel"><div class="eyebrow">BUDGET SNAPSHOT</div><h3>Keep the number in view.</h3><p>Sketch out transport, stay, and daily spending before booking.</p><button class="text-link" data-page="budget">Open budget estimator ↗</button></aside></div><section class="section-block" style="padding-top:60px"><div class="section-heading"><div><div class="eyebrow">A FEW PLACES TO CONSIDER</div><h2>Somewhere <em style="color:var(--coral)">good.</em></h2></div><button class="text-link" data-page="explore">Explore all ↗</button></div><div class="app-destination-grid">${state.destinations.slice(0,3).map(destinationCard).join('')}</div></section>`;
 }
 
-function openAuth(mode = 'login') {
-  setAuthMode(mode);
+function openAuth(mode = 'login', options = {}) {
+  setAuthMode(mode, { updateUrl: false });
+  if (!authModal.classList.contains('open')) {
+    state.authReturnPath = ['/login', '/register', '/admin/login'].includes(location.pathname) ? '/' : location.pathname;
+  }
   authModal.classList.add('open');
   authModal.setAttribute('aria-hidden', 'false');
-  authModal.querySelector('input[name="email"]').focus();
+  if (!options.fromPopState) {
+    const authPath = mode === 'register' ? '/register' : mode === 'admin-login' ? '/admin/login' : '/login';
+    if (location.pathname !== authPath) history.pushState({ authMode: mode }, '', authPath);
+  }
+  const focusField = mode === 'register' ? authModal.querySelector('input[name="name"]') : authModal.querySelector('input[name="email"]');
+  if (focusField) setTimeout(() => focusField.focus(), 20);
 }
-function closeAuth() { authModal.classList.remove('open'); authModal.setAttribute('aria-hidden', 'true'); }
-function setAuthMode(mode) {
+function closeAuth(skipHistory = false) {
+  if (!authModal.classList.contains('open')) return;
+  authModal.classList.remove('open');
+  authModal.setAttribute('aria-hidden', 'true');
+  if (!skipHistory && ['/login', '/register', '/admin/login'].includes(location.pathname)) {
+    const backTo = state.authReturnPath || '/';
+    history.replaceState({ page: backTo === '/' ? 'home' : backTo.replace(/^\//, '') }, '', backTo);
+  }
+}
+function setAuthMode(mode, options = {}) {
   state.authMode = mode;
   const register = mode === 'register';
-  document.getElementById('authTitle').innerHTML = register ? 'Make it <em>official.</em>' : 'Welcome <em>back.</em>';
-  document.getElementById('authSubtitle').textContent = register ? 'A free account keeps your trip ideas together.' : 'Sign in to keep your trips close.';
-  document.getElementById('authSubmitText').textContent = register ? 'Create account' : 'Sign in';
+  const admin = mode === 'admin-login';
+  document.getElementById('authTitle').innerHTML = register ? 'Make it <em>official.</em>' : admin ? 'Admin <em>login.</em>' : 'Welcome <em>back.</em>';
+  document.getElementById('authSubtitle').textContent = register ? 'A free account keeps your trip ideas together.' : admin ? 'Restricted access for TripMate AI administrators.' : 'Sign in to keep your trips close.';
+  document.getElementById('authSubmitText').textContent = register ? 'Create account' : admin ? 'Open admin dashboard' : 'Sign in';
   const name = document.querySelector('#nameField');
   name.hidden = !register;
   name.querySelector('input').required = register;
-  const admin = mode === 'admin-login';
   const confirm = document.querySelector('#confirmPasswordField');
   confirm.hidden = !register;
   confirm.querySelector('input').required = register;
   document.querySelector('.auth-tabs').hidden = admin;
-  if (admin) {
-    document.getElementById('authTitle').innerHTML = 'Admin <em>login.</em>';
-    document.getElementById('authSubtitle').textContent = 'Restricted access for TripMate AI administrators.';
-    document.getElementById('authSubmitText').textContent = 'Open admin dashboard';
-  }
   document.querySelector('#authForm input[name="password"]').autocomplete = register ? 'new-password' : 'current-password';
   document.querySelectorAll('[data-auth-mode]').forEach(tab => tab.classList.toggle('active', tab.dataset.authMode === mode));
   document.getElementById('authError').textContent = '';
+  if (options.updateUrl !== false && authModal.classList.contains('open')) {
+    const authPath = mode === 'register' ? '/register' : mode === 'admin-login' ? '/admin/login' : '/login';
+    if (location.pathname !== authPath) history.replaceState({ authMode: mode }, '', authPath);
+  }
 }
 async function submitAuth(event) {
   event.preventDefault();
@@ -367,11 +390,13 @@ async function submitAuth(event) {
     : state.authMode === 'admin-login' ? '/auth/admin-login' : '/auth/user-login';
   try {
     state.user = await api(endpoint, { method: 'POST', body: JSON.stringify(body) });
-    closeAuth();
+    closeAuth(true);
     document.getElementById('accountButton').innerHTML = `${escapeHtml(state.user.name.split(' ')[0])} <span>⌄</span>`;
     toastMessage(state.authMode === 'register' ? 'Your account is ready. Let’s plan something.' : 'Welcome back.');
-    if (state.user.redirect) setPage(state.user.redirect.replace(/^\//, ''));
-    else if (['trips','wishlist','profile','dashboard'].includes(state.page)) renderPage(state.page);
+    if (state.authReturnPath && !['/', '/login', '/register', '/admin/login'].includes(state.authReturnPath) && state.user.role === 'ROLE_USER' && state.authReturnPath === '/stays') {
+      setPage('stays', { replace: true });
+    } else if (state.user.redirect) setPage(state.user.redirect.replace(/^\//, ''), { replace: true });
+    else if (['trips','bookings','wishlist','profile','dashboard'].includes(state.page)) renderPage(state.page);
   } catch (error) {
     document.getElementById('authError').textContent = error.message;
   } finally {
@@ -462,7 +487,7 @@ async function openDestination(id) {
 }
 
 function adminShell(active, content) {
-  const nav = [['admin/dashboard','Overview'],['admin/users','Users'],['admin/destinations','Destinations'],['admin/attractions','Attractions'],['admin/trips','Trips'],['admin/reviews','Reviews']];
+  const nav = [['admin/dashboard','Overview'],['admin/users','Users'],['admin/destinations','Destinations'],['admin/attractions','Attractions'],['admin/stays','Stays'],['admin/trips','Trips'],['admin/reviews','Reviews']];
   return `<section class="admin-shell"><aside class="admin-sidebar"><strong>TripMate<br>Admin</strong><nav class="admin-nav">${nav.map(([page,label]) => `<button data-page="${page}" class="${active === page ? 'active' : ''}">${label}</button>`).join('')}<button data-action="logout">Logout</button></nav></aside><div class="admin-content">${content}</div></section>`;
 }
 async function renderAdminDashboard() {
@@ -474,45 +499,530 @@ async function renderAdminDashboard() {
   } catch (error) { appView.querySelector('.admin-content').innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
 }
 async function renderAdminUsers() {
+  if (!state.user || state.user.role !== 'ROLE_ADMIN') { openAuth('admin-login'); return; }
   appView.innerHTML = adminShell('admin/users','<div class="section-heading"><div><div class="eyebrow">ACCOUNT CONTROL</div><h1 style="font-size:34px;margin-top:8px">User <em>management.</em></h1></div></div><div id="adminUsersContent"><div class="loading-line">Loading accounts...</div></div>');
+  const container = document.getElementById('adminUsersContent');
   async function load(query = '') {
-    const users = await api('/admin/users' + (query ? '?q=' + encodeURIComponent(query) : ''));
-    document.getElementById('adminUsersContent').innerHTML = `<div class="admin-toolbar"><input class="control-input" id="adminUserSearch" placeholder="Search name or email" value="${escapeHtml(query)}"><button class="small-action" id="adminUserSearchButton">Search</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>${users.map(user => `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role.replace('ROLE_', ''))}</td><td><span class="status ${user.accountStatus ? '' : 'disabled'}">${user.accountStatus ? 'Active' : 'Disabled'}</span></td><td>${escapeHtml(String(user.createdAt || '').slice(0,10))}</td><td>${user.role === 'ROLE_ADMIN' ? 'Protected' : `<button class="small-action" data-admin-action="status" data-id="${user.id}" data-active="${!user.accountStatus}">${user.accountStatus ? 'Disable' : 'Activate'}</button> <button class="small-action danger" data-admin-action="delete-user" data-id="${user.id}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+    try {
+      const users = await api('/admin/users' + (query ? '?q=' + encodeURIComponent(query) : ''));
+      container.innerHTML = `<div class="admin-toolbar"><input class="control-input" id="adminUserSearch" placeholder="Search name or email" value="${escapeHtml(query)}"><button class="small-action" id="adminUserSearchButton">Search</button></div><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Joined</th><th>Actions</th></tr></thead><tbody>${users.map(user => `<tr><td>${escapeHtml(user.name)}</td><td>${escapeHtml(user.email)}</td><td>${escapeHtml(user.role.replace('ROLE_', ''))}</td><td><span class="status ${user.accountStatus ? '' : 'disabled'}">${user.accountStatus ? 'Active' : 'Disabled'}</span></td><td>${escapeHtml(String(user.createdAt || '').slice(0,10))}</td><td>${user.role === 'ROLE_ADMIN' ? 'Protected' : `<button class="small-action" data-admin-action="status" data-id="${user.id}" data-active="${!user.accountStatus}">${user.accountStatus ? 'Disable' : 'Activate'}</button> <button class="small-action danger" data-admin-action="delete-user" data-id="${user.id}">Delete</button>`}</td></tr>`).join('')}</tbody></table></div>`;
+    } catch (error) { container.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
   }
   await load();
-  appView.addEventListener('click', async event => {
-    if (event.target.id === 'adminUserSearchButton') await load(document.getElementById('adminUserSearch').value);
-    const action = event.target.closest('[data-admin-action]');
-    if (!action) return;
-    if (action.dataset.adminAction === 'status') await api('/admin/users/' + action.dataset.id + '/status', {method:'PATCH', body:JSON.stringify({active:action.dataset.active === 'true'})});
-    if (action.dataset.adminAction === 'delete-user' && confirm('Delete this user and their private activity?')) await api('/admin/users/' + action.dataset.id, {method:'DELETE'});
-    await load(document.getElementById('adminUserSearch')?.value || '');
-  }, {once:true});
+  container.addEventListener('click', async event => {
+    try {
+      if (event.target.id === 'adminUserSearchButton') { await load(document.getElementById('adminUserSearch').value); return; }
+      const action = event.target.closest('[data-admin-action]');
+      if (!action) return;
+      if (action.dataset.adminAction === 'status') await api('/admin/users/' + action.dataset.id + '/status', {method:'PATCH', body:JSON.stringify({active:action.dataset.active === 'true'})});
+      if (action.dataset.adminAction === 'delete-user' && confirm('Delete this user and their private activity?')) await api('/admin/users/' + action.dataset.id, {method:'DELETE'});
+      await load(document.getElementById('adminUserSearch')?.value || '');
+    } catch (error) { toastMessage(error.message); }
+  });
 }
 async function renderAdminDestinations() {
+  if (!state.user || state.user.role !== 'ROLE_ADMIN') { openAuth('admin-login'); return; }
   appView.innerHTML = adminShell('admin/destinations','<div class="section-heading"><div><div class="eyebrow">CATALOG CONTROL</div><h1 style="font-size:34px;margin-top:8px">Destination <em>management.</em></h1></div></div><div id="adminDestinationContent"><div class="loading-line">Loading destinations...</div></div>');
+  const container = document.getElementById('adminDestinationContent');
   async function load() {
-    const places = await api('/destinations');
-    document.getElementById('adminDestinationContent').innerHTML = `<form class="admin-form" id="destinationAdminForm"><label class="form-label">Name<input name="name" required></label><label class="form-label">Region<input name="region" required></label><label class="form-label">Category<input name="category" required></label><label class="form-label">Best time<input name="bestTime" required></label><label class="form-label">Estimated cost<input name="estimatedCost" type="number" min="0" required></label><label class="form-label">Rating<input name="rating" type="number" min="0" max="5" step="0.1" value="4.5" required></label><label class="form-label full">Description<input name="description" required></label><label class="form-label full">Image URL<input name="imageUrl" type="url" required></label><label class="form-label full">Attractions<input name="attractions" required></label><label class="form-label"><input type="checkbox" name="hiddenGem"> Hidden gem</label><div class="form-actions"><button class="button button-green" type="submit">Add destination</button></div></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Region</th><th>Category</th><th>Est. cost</th><th>Actions</th></tr></thead><tbody>${places.map(place => `<tr><td>${escapeHtml(place.name)}</td><td>${escapeHtml(place.region)}</td><td>${escapeHtml(place.category)}</td><td>${money(place.estimatedCost)}</td><td><button class="small-action danger" data-admin-action="delete-destination" data-id="${place.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
-    document.getElementById('destinationAdminForm').addEventListener('submit', async event => {
-      event.preventDefault(); const form = event.currentTarget; const raw = Object.fromEntries(new FormData(form));
-      raw.estimatedCost = Number(raw.estimatedCost); raw.rating = Number(raw.rating); raw.hiddenGem = form.elements.hiddenGem.checked;
-      await api('/admin/destinations', {method:'POST', body:JSON.stringify(raw)}); toastMessage('Destination added.'); load();
-    });
+    try {
+      const places = await api('/destinations');
+      container.innerHTML = `<form class="admin-form" id="destinationAdminForm"><label class="form-label">Name<input name="name" required></label><label class="form-label">Region<input name="region" required></label><label class="form-label">Category<input name="category" required></label><label class="form-label">Best time<input name="bestTime" required></label><label class="form-label">Estimated cost<input name="estimatedCost" type="number" min="0" required></label><label class="form-label">Rating<input name="rating" type="number" min="0" max="5" step="0.1" value="4.5" required></label><label class="form-label full">Description<input name="description" required></label><label class="form-label full">Image URL<input name="imageUrl" type="url" required></label><label class="form-label full">Attractions<input name="attractions" required></label><label class="form-label"><input type="checkbox" name="hiddenGem"> Hidden gem</label><div class="form-actions"><button class="button button-green" type="submit">Add destination</button></div></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Region</th><th>Category</th><th>Est. cost</th><th>Actions</th></tr></thead><tbody>${places.map(place => `<tr><td>${escapeHtml(place.name)}</td><td>${escapeHtml(place.region)}</td><td>${escapeHtml(place.category)}</td><td>${money(place.estimatedCost)}</td><td><button class="small-action danger" data-admin-action="delete-destination" data-id="${place.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
+      document.getElementById('destinationAdminForm').addEventListener('submit', async event => {
+        event.preventDefault(); const form = event.currentTarget; const raw = Object.fromEntries(new FormData(form));
+        raw.estimatedCost = Number(raw.estimatedCost); raw.rating = Number(raw.rating); raw.hiddenGem = form.elements.hiddenGem.checked;
+        try { await api('/admin/destinations', {method:'POST', body:JSON.stringify(raw)}); toastMessage('Destination added.'); await load(); }
+        catch (error) { toastMessage(error.message); }
+      });
+    } catch (error) { container.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
   }
   await load();
-  appView.addEventListener('click', async event => { const action = event.target.closest('[data-admin-action="delete-destination"]'); if(action && confirm('Delete this destination?')) { await api('/admin/destinations/'+action.dataset.id,{method:'DELETE'}); load(); } }, {once:true});
+  container.addEventListener('click', async event => {
+    const action = event.target.closest('[data-admin-action="delete-destination"]');
+    if (action && confirm('Delete this destination?')) {
+      try { await api('/admin/destinations/' + action.dataset.id, {method:'DELETE'}); await load(); }
+      catch (error) { toastMessage(error.message); }
+    }
+  });
 }
 async function renderAdminAttractions() {
+  if (!state.user || state.user.role !== 'ROLE_ADMIN') { openAuth('admin-login'); return; }
   appView.innerHTML = adminShell('admin/attractions','<div class="section-heading"><div><div class="eyebrow">PLACE DETAILS</div><h1 style="font-size:34px;margin-top:8px">Attraction <em>management.</em></h1></div></div><div id="adminAttractionContent"><div class="loading-line">Loading attractions...</div></div>');
-  const places = await api('/destinations'); const items = await api('/admin/attractions');
-  document.getElementById('adminAttractionContent').innerHTML = `<form class="admin-form" id="attractionAdminForm"><label class="form-label">Destination<select name="destinationId" required>${places.map(place => `<option value="${place.id}">${escapeHtml(place.name)}</option>`).join('')}</select></label><label class="form-label">Name<input name="name" required></label><label class="form-label">Entry fee<input name="entryFee" type="number" min="0" value="0" required></label><label class="form-label">Visit minutes<input name="estimatedMinutes" type="number" min="1" value="60" required></label><label class="form-label full">Description<input name="description" required></label><label class="form-label">Image URL<input name="imageUrl" type="url"></label><label class="form-label">Location<input name="location"></label><div class="form-actions"><button class="button button-green" type="submit">Add attraction</button></div></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Destination</th><th>Name</th><th>Fee</th><th>Minutes</th><th>Action</th></tr></thead><tbody>${items.map(item => `<tr><td>${escapeHtml(item.destinationName)}</td><td>${escapeHtml(item.name)}</td><td>${money(item.entryFee)}</td><td>${item.estimatedMinutes}</td><td><button class="small-action danger" data-admin-action="delete-attraction" data-id="${item.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
-  document.getElementById('attractionAdminForm').addEventListener('submit', async event => { event.preventDefault(); const form=event.currentTarget; const raw=Object.fromEntries(new FormData(form)); raw.destinationId=Number(raw.destinationId); raw.entryFee=Number(raw.entryFee); raw.estimatedMinutes=Number(raw.estimatedMinutes); await api('/admin/attractions',{method:'POST',body:JSON.stringify(raw)}); toastMessage('Attraction added.'); renderAdminAttractions(); });
-  appView.addEventListener('click', async event => { const action=event.target.closest('[data-admin-action="delete-attraction"]'); if(action && confirm('Delete this attraction?')) { await api('/admin/attractions/'+action.dataset.id,{method:'DELETE'}); renderAdminAttractions(); } }, {once:true});
+  const container = document.getElementById('adminAttractionContent');
+  async function load() {
+    try {
+      const [places, items] = await Promise.all([api('/destinations'), api('/admin/attractions')]);
+      container.innerHTML = `<form class="admin-form" id="attractionAdminForm"><label class="form-label">Destination<select name="destinationId" required>${places.map(place => `<option value="${place.id}">${escapeHtml(place.name)}</option>`).join('')}</select></label><label class="form-label">Name<input name="name" required></label><label class="form-label">Entry fee<input name="entryFee" type="number" min="0" value="0" required></label><label class="form-label">Visit minutes<input name="estimatedMinutes" type="number" min="1" value="60" required></label><label class="form-label full">Description<input name="description" required></label><label class="form-label">Image URL<input name="imageUrl" type="url"></label><label class="form-label">Location<input name="location"></label><div class="form-actions"><button class="button button-green" type="submit">Add attraction</button></div></form><div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Destination</th><th>Name</th><th>Fee</th><th>Minutes</th><th>Action</th></tr></thead><tbody>${items.map(item => `<tr><td>${escapeHtml(item.destinationName)}</td><td>${escapeHtml(item.name)}</td><td>${money(item.entryFee)}</td><td>${item.estimatedMinutes}</td><td><button class="small-action danger" data-admin-action="delete-attraction" data-id="${item.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
+      document.getElementById('attractionAdminForm').addEventListener('submit', async event => {
+        event.preventDefault(); const form = event.currentTarget; const raw = Object.fromEntries(new FormData(form));
+        raw.destinationId = Number(raw.destinationId); raw.entryFee = Number(raw.entryFee); raw.estimatedMinutes = Number(raw.estimatedMinutes);
+        try { await api('/admin/attractions', {method:'POST', body:JSON.stringify(raw)}); toastMessage('Attraction added.'); await load(); }
+        catch (error) { toastMessage(error.message); }
+      });
+    } catch (error) { container.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
+  }
+  await load();
+  container.addEventListener('click', async event => {
+    const action = event.target.closest('[data-admin-action="delete-attraction"]');
+    if (action && confirm('Delete this attraction?')) {
+      try { await api('/admin/attractions/' + action.dataset.id, {method:'DELETE'}); await load(); }
+      catch (error) { toastMessage(error.message); }
+    }
+  });
 }
-async function renderAdminTrips() { appView.innerHTML=adminShell('admin/trips','<div class="section-heading"><div><div class="eyebrow">PLANNING ACTIVITY</div><h1 style="font-size:34px;margin-top:8px">Trip <em>management.</em></h1></div></div><div id="adminTripsContent"></div>'); const trips=await api('/admin/trips'); document.getElementById('adminTripsContent').innerHTML=`<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Traveler</th><th>Destination</th><th>Days</th><th>Travelers</th><th>Est. cost</th><th>Date</th></tr></thead><tbody>${trips.map(trip=>`<tr><td>${escapeHtml(trip.ownerName)}<br><small>${escapeHtml(trip.ownerEmail)}</small></td><td>${escapeHtml(trip.destination)}</td><td>${trip.days}</td><td>${trip.travelers}</td><td>${money(trip.estimatedCost)}</td><td>${trip.startDate || '-'}</td></tr>`).join('')}</tbody></table></div>`; }
-async function renderAdminReviews() { appView.innerHTML=adminShell('admin/reviews','<div class="section-heading"><div><div class="eyebrow">COMMUNITY FEEDBACK</div><h1 style="font-size:34px;margin-top:8px">Review <em>moderation.</em></h1></div></div><div id="adminReviewsContent"></div>'); async function load(){const items=await api('/admin/reviews'); document.getElementById('adminReviewsContent').innerHTML=`<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Place</th><th>Rating</th><th>Comment</th><th>Status</th><th>Action</th></tr></thead><tbody>${items.map(review=>`<tr><td>${escapeHtml(review.userName)}</td><td>${escapeHtml(review.destination)}</td><td>${'★'.repeat(review.rating)}</td><td>${escapeHtml(review.comment)}</td><td><span class="status ${review.visible?'':'disabled'}">${review.visible?'Visible':'Hidden'}</span></td><td><button class="small-action" data-admin-action="toggle-review" data-id="${review.id}" data-active="${!review.visible}">${review.visible?'Hide':'Show'}</button> <button class="small-action danger" data-admin-action="delete-review" data-id="${review.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;} await load(); appView.addEventListener('click',async event=>{const action=event.target.closest('[data-admin-action]'); if(!action)return;if(action.dataset.adminAction==='toggle-review')await api('/admin/reviews/'+action.dataset.id+'/visibility',{method:'PATCH',body:JSON.stringify({active:action.dataset.active==='true'})});if(action.dataset.adminAction==='delete-review'&&confirm('Delete this review?'))await api('/admin/reviews/'+action.dataset.id,{method:'DELETE'});load();},{once:true}); }
-async function renderUserDashboard() { if(!state.user || state.user.role !== 'ROLE_USER'){openAuth('login');return;} appView.innerHTML=pageHeading('YOUR TRAVEL DESK',`Welcome, <em>${escapeHtml(state.user.name.split(' ')[0])}.</em>`,'Your next journey is closer than it looks.','<button class="button button-green" data-page="planner">Plan a trip <span>↗</span></button>'); const [trips,wishlist,places]=await Promise.all([api('/trips').catch(()=>[]),api('/wishlist').catch(()=>[]),api('/destinations')]); appView.innerHTML+=`<div class="stat-row"><div class="stat-box"><span>Saved trips</span><strong>${trips.length}</strong></div><div class="stat-box"><span>Wishlist places</span><strong>${wishlist.length}</strong></div><div class="stat-box"><span>Recommended</span><strong>${places.length}</strong></div></div><div class="page-layout"><div><h3 style="font:500 21px var(--serif)">Recent trips</h3>${trips.length?`<div class="trip-list">${trips.slice(0,3).map(trip=>`<article class="trip-item"><div><h3>${escapeHtml(trip.destination)}</h3><p>${trip.days} days · est. ${money(trip.estimatedCost)}</p></div><button class="small-action" data-page="trips">View</button></article>`).join('')}</div>`:'<p class="form-hint">No saved trips yet. Your first itinerary can start below.</p>'}</div><aside class="side-panel"><div class="eyebrow">QUICK ACTIONS</div><h3>Keep moving.</h3><p>Find a place, estimate a budget, or ask the travel assistant.</p><div class="form-actions"><button class="small-action" data-page="explore">Explore</button><button class="small-action" data-page="budget">Budget</button><button class="small-action" data-page="assistant">Ask</button></div></aside></div><section class="section-block" style="padding-top:55px"><div class="section-heading"><div><div class="eyebrow">PICKED FOR YOU</div><h2>Recommended <em>places.</em></h2></div></div><div class="app-destination-grid">${places.slice(0,3).map(destinationCard).join('')}</div></section>`; }
+async function renderAdminTrips() {
+  if (!state.user || state.user.role !== 'ROLE_ADMIN') { openAuth('admin-login'); return; }
+  appView.innerHTML = adminShell('admin/trips','<div class="section-heading"><div><div class="eyebrow">PLANNING ACTIVITY</div><h1 style="font-size:34px;margin-top:8px">Trip <em>management.</em></h1></div></div><div id="adminTripsContent"><div class="loading-line">Loading trips...</div></div>');
+  try {
+    const trips = await api('/admin/trips');
+    document.getElementById('adminTripsContent').innerHTML = `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Traveler</th><th>Destination</th><th>Days</th><th>Travelers</th><th>Est. cost</th><th>Date</th></tr></thead><tbody>${trips.map(trip=>`<tr><td>${escapeHtml(trip.ownerName)}<br><small>${escapeHtml(trip.ownerEmail)}</small></td><td>${escapeHtml(trip.destination)}</td><td>${trip.days}</td><td>${trip.travelers}</td><td>${money(trip.estimatedCost)}</td><td>${trip.startDate || '-'}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (error) { document.getElementById('adminTripsContent').innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
+}
+async function renderAdminReviews() {
+  if (!state.user || state.user.role !== 'ROLE_ADMIN') { openAuth('admin-login'); return; }
+  appView.innerHTML = adminShell('admin/reviews','<div class="section-heading"><div><div class="eyebrow">COMMUNITY FEEDBACK</div><h1 style="font-size:34px;margin-top:8px">Review <em>moderation.</em></h1></div></div><div id="adminReviewsContent"><div class="loading-line">Loading reviews...</div></div>');
+  const container = document.getElementById('adminReviewsContent');
+  async function load() {
+    try {
+      const items = await api('/admin/reviews');
+      container.innerHTML = `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>User</th><th>Place</th><th>Rating</th><th>Comment</th><th>Status</th><th>Action</th></tr></thead><tbody>${items.map(review=>`<tr><td>${escapeHtml(review.userName)}</td><td>${escapeHtml(review.destination)}</td><td>${'★'.repeat(review.rating)}</td><td>${escapeHtml(review.comment)}</td><td><span class="status ${review.visible?'':'disabled'}">${review.visible?'Visible':'Hidden'}</span></td><td><button class="small-action" data-admin-action="toggle-review" data-id="${review.id}" data-active="${!review.visible}">${review.visible?'Hide':'Show'}</button> <button class="small-action danger" data-admin-action="delete-review" data-id="${review.id}">Delete</button></td></tr>`).join('')}</tbody></table></div>`;
+    } catch (error) { container.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
+  }
+  await load();
+  container.addEventListener('click', async event => {
+    const action = event.target.closest('[data-admin-action]');
+    if (!action) return;
+    try {
+      if (action.dataset.adminAction === 'toggle-review') await api('/admin/reviews/' + action.dataset.id + '/visibility', {method:'PATCH', body:JSON.stringify({active:action.dataset.active === 'true'})});
+      if (action.dataset.adminAction === 'delete-review' && confirm('Delete this review?')) await api('/admin/reviews/' + action.dataset.id, {method:'DELETE'});
+      await load();
+    } catch (error) { toastMessage(error.message); }
+  });
+}
+async function renderUserDashboard() { if(!state.user || state.user.role !== 'ROLE_USER'){openAuth('login');return;} appView.innerHTML=pageHeading('YOUR TRAVEL DESK',`Welcome, <em>${escapeHtml(state.user.name.split(' ')[0])}.</em>`,'Your next journey is closer than it looks.','<button class="button button-green" data-page="planner">Plan a trip <span>↗</span></button>'); const [trips,bookings,wishlist,places]=await Promise.all([api('/trips').catch(()=>[]),api('/bookings').catch(()=>[]),api('/wishlist').catch(()=>[]),api('/destinations').catch(()=>[])]); appView.innerHTML+=`<div class="stat-row"><div class="stat-box"><span>Saved trips</span><strong>${trips.length}</strong></div><div class="stat-box"><span>Stay bookings</span><strong>${bookings.length}</strong></div><div class="stat-box"><span>Wishlist places</span><strong>${wishlist.length}</strong></div></div><div class="page-layout"><div><h3 style="font:500 21px var(--serif)">Recent trips</h3>${trips.length?`<div class="trip-list">${trips.slice(0,3).map(trip=>`<article class="trip-item"><div><h3>${escapeHtml(trip.destination)}</h3><p>${trip.days} days · est. ${money(trip.estimatedCost)}</p></div><button class="small-action" data-page="trips">View</button></article>`).join('')}</div>`:'<p class="form-hint">No saved trips yet. Your first itinerary can start below.</p>'}<h3 style="font:500 21px var(--serif);margin-top:24px">Stay bookings</h3>${bookings.length?`<div class="trip-list">${bookings.slice(0,2).map(b=>`<article class="trip-item"><div><h3>${escapeHtml(b.stayName)}</h3><p>${escapeHtml(b.roomName)} · ${escapeHtml(b.checkIn)} to ${escapeHtml(b.checkOut)} · ${money(b.totalPrice)} · ${escapeHtml(b.status)}</p></div><button class="small-action" data-page="bookings">View</button></article>`).join('')}</div>`:'<p class="form-hint">No stay reservations yet. Browse approved stays to reserve a room.</p>'}</div><aside class="side-panel"><div class="eyebrow">QUICK ACTIONS</div><h3>Keep moving.</h3><p>Find a stay, plan a trip, estimate a budget, or ask the travel assistant.</p><div class="form-actions"><button class="small-action" data-page="stays">Stays</button><button class="small-action" data-page="bookings">My bookings</button><button class="small-action" data-page="explore">Explore</button><button class="small-action" data-page="budget">Budget</button><button class="small-action" data-page="assistant">Ask</button></div></aside></div><section class="section-block" style="padding-top:55px"><div class="section-heading"><div><div class="eyebrow">PICKED FOR YOU</div><h2>Recommended <em>places.</em></h2></div></div><div class="app-destination-grid">${places.slice(0,3).map(destinationCard).join('')}</div></section>`; }
+function defaultStayDates() {
+  const today = new Date();
+  const inDate = new Date(today.getTime() + 7 * 86400000).toISOString().slice(0, 10);
+  const outDate = new Date(today.getTime() + 9 * 86400000).toISOString().slice(0, 10);
+  return { checkIn: inDate, checkOut: outDate };
+}
+function stayCard(stay) {
+  const chips = (stay.amenities || []).slice(0, 4).map(a => `<span class="stay-chip">${escapeHtml(a)}</span>`).join('');
+  return `<article class="stay-card">
+    <div class="stay-card-media">
+      <img src="${escapeHtml(stay.imageUrl)}" alt="${escapeHtml(stay.name)}" loading="lazy">
+      <span class="stay-badge ${stay.available ? '' : 'unavailable'}">${stay.available ? `${stay.availableRooms} room${stay.availableRooms === 1 ? '' : 's'} left` : 'Unavailable'}</span>
+    </div>
+    <div class="stay-card-body">
+      <div class="stay-card-meta"><span>${escapeHtml(stay.type)} · ${escapeHtml(stay.destinationName)}</span><span>★ ${Number(stay.guestRating).toFixed(1)} (${stay.reviewCount || 0})</span></div>
+      <h3>${escapeHtml(stay.name)}</h3>
+      <p class="stay-card-desc">${escapeHtml(stay.description)}</p>
+      <div class="stay-amenities">${chips}</div>
+      <div class="stay-card-foot">
+        <div class="stay-price">${money(stay.pricePerNight)}<small>per night · est. ${money(stay.estimatedStayCost)} total</small></div>
+        <div style="display:flex;gap:6px">
+          <button type="button" class="small-action" data-action="save-stay" data-id="${stay.id}" title="Save stay">♡</button>
+          <button type="button" class="button button-green" style="min-height:36px;padding:0 13px;gap:6px;font-size:11px" data-action="open-stay" data-id="${stay.id}">View &amp; book</button>
+        </div>
+      </div>
+    </div>
+  </article>`;
+}
+async function renderStays() {
+  const dates = state.staySearch || { ...defaultStayDates(), destination: '', type: '', maxPrice: '', guests: 2, rooms: 1, onlyAvailable: false, sort: 'rating' };
+  state.staySearch = dates;
+  let types = ['Hotel', 'Resort', 'Homestay', 'Hostel', 'Villa', 'Guest House', 'Budget Lodge', 'Luxury Stay'];
+  try { types = await api('/stays/types'); } catch { /* fallback to default types */ }
+  appView.innerHTML = `${pageHeading('STAYS & ACCOMMODATIONS', 'Find somewhere <em>to wake up.</em>', 'Approved hotels, resorts, homestays, villas and budget stays with real availability.', '<button type="button" class="button button-dark" data-page="bookings">My bookings <span>↗</span></button>')}
+    <form class="stay-filters" id="stayFilterForm">
+      <label class="form-label">Destination or name<input name="destination" placeholder="Coorg, Goa, Hampi..." value="${escapeHtml(dates.destination || '')}"></label>
+      <label class="form-label">Stay type<select name="type"><option value="">All types</option>${types.map(t => `<option value="${escapeHtml(t)}" ${dates.type === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}</select></label>
+      <label class="form-label">Check-in<input name="checkIn" type="date" min="${new Date().toISOString().slice(0,10)}" value="${escapeHtml(dates.checkIn)}"></label>
+      <label class="form-label">Check-out<input name="checkOut" type="date" min="${new Date().toISOString().slice(0,10)}" value="${escapeHtml(dates.checkOut)}"></label>
+      <label class="form-label">Guests<input name="guests" type="number" min="1" max="20" value="${Number(dates.guests || 2)}"></label>
+      <label class="form-label">Rooms<input name="rooms" type="number" min="1" max="10" value="${Number(dates.rooms || 1)}"></label>
+      <label class="form-label">Max price / night (₹)<input name="maxPrice" type="number" min="0" step="500" placeholder="Any price" value="${escapeHtml(dates.maxPrice || '')}"></label>
+      <label class="form-label">Sort by<select name="sort"><option value="rating" ${dates.sort==='rating'?'selected':''}>Top rated</option><option value="price-asc" ${dates.sort==='price-asc'?'selected':''}>Price: low to high</option><option value="price-desc" ${dates.sort==='price-desc'?'selected':''}>Price: high to low</option><option value="stars" ${dates.sort==='stars'?'selected':''}>Star rating</option></select></label>
+      <div class="form-actions">
+        <button class="button button-green" type="submit">Search stays <span>↗</span></button>
+        <label class="filter-chip" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" name="onlyAvailable" ${dates.onlyAvailable ? 'checked' : ''}> Only available</label>
+        <button class="small-action" type="button" id="resetStayFilters">Reset</button>
+      </div>
+    </form>
+    <div class="stay-grid" id="stayGrid"><div class="loading-line">Finding stays...</div></div>`;
+  const form = document.getElementById('stayFilterForm');
+  async function loadStays() {
+    const raw = Object.fromEntries(new FormData(form));
+    const search = {
+      destination: (raw.destination || '').trim(),
+      type: raw.type || '',
+      checkIn: raw.checkIn || '',
+      checkOut: raw.checkOut || '',
+      guests: Number(raw.guests || 2),
+      rooms: Number(raw.rooms || 1),
+      maxPrice: raw.maxPrice ? Number(raw.maxPrice) : '',
+      sort: raw.sort || 'rating',
+      onlyAvailable: form.elements.onlyAvailable.checked
+    };
+    state.staySearch = search;
+    const params = new URLSearchParams();
+    if (search.destination) params.set('destination', search.destination);
+    if (search.type) params.set('type', search.type);
+    if (search.checkIn) params.set('checkIn', search.checkIn);
+    if (search.checkOut) params.set('checkOut', search.checkOut);
+    if (search.guests) params.set('guests', String(search.guests));
+    if (search.rooms) params.set('rooms', String(search.rooms));
+    if (search.maxPrice !== '') params.set('maxPrice', String(search.maxPrice));
+    if (search.sort) params.set('sort', search.sort);
+    if (search.onlyAvailable) params.set('onlyAvailable', 'true');
+    const grid = document.getElementById('stayGrid');
+    if (!grid) return;
+    grid.innerHTML = '<div class="loading-line">Searching approved stays...</div>';
+    try {
+      const items = await api('/stays?' + params.toString());
+      grid.innerHTML = items.length ? items.map(stayCard).join('') : '<div class="empty-state">No stays match those filters yet. Try a wider destination, date range, or price.</div>';
+    } catch (error) {
+      grid.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
+    }
+  }
+  form.addEventListener('submit', event => { event.preventDefault(); loadStays(); });
+  document.getElementById('resetStayFilters').addEventListener('click', () => {
+    state.staySearch = { ...defaultStayDates(), destination: '', type: '', maxPrice: '', guests: 2, rooms: 1, onlyAvailable: false, sort: 'rating' };
+    renderStays();
+  });
+  await loadStays();
+}
+async function toggleStayWishlist(stayId) {
+  if (!state.user) return openAuth('login');
+  if (state.user.role !== 'ROLE_USER') { toastMessage('Sign in as a traveler to save stays.'); return; }
+  try {
+    await api(`/stay-wishlist/${stayId}`, { method: 'POST' });
+    toastMessage('Stay saved to your wishlist.');
+  } catch (error) { toastMessage(error.message); }
+}
+async function openStay(id) {
+  const ctx = state.staySearch || defaultStayDates();
+  const params = new URLSearchParams();
+  if (ctx.checkIn) params.set('checkIn', ctx.checkIn);
+  if (ctx.checkOut) params.set('checkOut', ctx.checkOut);
+  if (ctx.guests) params.set('guests', String(ctx.guests));
+  if (ctx.rooms) params.set('rooms', String(ctx.rooms));
+  let stay;
+  try { stay = await api(`/stays/${id}?` + params.toString()); }
+  catch (error) { toastMessage(error.message); return; }
+  document.querySelector('.detail-shell')?.remove();
+  const modal = document.createElement('div');
+  modal.className = 'detail-shell';
+  const rooms = stay.rooms || [];
+  let selectedRoomId = rooms.find(r => r.availableRooms >= Number(ctx.rooms || 1))?.id || rooms[0]?.id || null;
+  const images = stay.images || [];
+  modal.innerHTML = `<article class="detail-panel">
+    <button type="button" class="detail-close" aria-label="Close stay details">×</button>
+    <img class="detail-cover" id="stayMainImage" src="${escapeHtml(stay.imageUrl)}" alt="${escapeHtml(stay.name)}">
+    <div class="detail-content">
+      <div class="eyebrow">${escapeHtml(stay.type)} · ${escapeHtml(stay.destinationName)}, ${escapeHtml(stay.region)}</div>
+      <h2>${escapeHtml(stay.name)}</h2>
+      <p>${escapeHtml(stay.description)}</p>
+      <div class="detail-facts">
+        <span>Location <strong>${escapeHtml(stay.address)}</strong></span>
+        <span>Rating <strong>★ ${Number(stay.guestRating).toFixed(1)} (${Number(stay.starRating).toFixed(0)}-star)</strong></span>
+        <span>Check-in / out <strong>${escapeHtml(stay.checkInTime || '14:00')} / ${escapeHtml(stay.checkOutTime || '11:00')}</strong></span>
+        <span>From <strong>${money(stay.pricePerNight)} / night</strong></span>
+      </div>
+      ${images.length > 1 ? `<div class="stay-gallery">${images.map(img => `<img src="${escapeHtml(img.imageUrl)}" alt="${escapeHtml(img.caption || stay.name)}" data-gallery-src="${escapeHtml(img.imageUrl)}">`).join('')}</div>` : ''}
+      <div class="stay-amenities" style="margin-top:14px">${(stay.amenities || []).map(a => `<span class="stay-chip">${escapeHtml(a)}</span>`).join('')}</div>
+      <p style="margin-top:12px"><strong>Cancellation policy:</strong> ${escapeHtml(stay.cancellationPolicy || 'Contact property for policy.')} · <a href="${escapeHtml(stay.mapUrl)}" target="_blank" rel="noreferrer">Open map ↗</a></p>
+      <h3 style="font:500 21px var(--serif);margin:18px 0 8px">Select a room</h3>
+      <div class="stay-room-list" id="stayRoomList">${rooms.length ? rooms.map(r => `<div class="stay-room-card ${r.id === selectedRoomId ? 'selected' : ''}" data-room-id="${r.id}">
+        <div><h4>${escapeHtml(r.name)}</h4><p>Up to ${r.maxOccupancy} guest${r.maxOccupancy===1?'':'s'} · ${escapeHtml(r.bedType || 'Standard bed')}${r.sizeSqm ? ` · ${r.sizeSqm} m²` : ''}</p><p>${escapeHtml(r.facilities || '')}</p></div>
+        <div style="text-align:right"><div class="stay-price">${money(r.pricePerNight)}<small>per night</small></div><span class="status-badge ${r.availableRooms > 0 ? '' : 'cancelled'}">${r.availableRooms > 0 ? `${r.availableRooms} available` : 'Sold out'}</span></div>
+      </div>`).join('') : '<p class="form-hint">No rooms have been added for this stay yet.</p>'}</div>
+      ${rooms.length ? `<form class="stay-booking-box" id="stayBookingForm">
+        <h3>Reserve your stay</h3>
+        <div class="form-grid">
+          <label class="form-label">Check-in<input name="checkIn" type="date" min="${new Date().toISOString().slice(0,10)}" value="${escapeHtml(ctx.checkIn || defaultStayDates().checkIn)}" required></label>
+          <label class="form-label">Check-out<input name="checkOut" type="date" min="${new Date().toISOString().slice(0,10)}" value="${escapeHtml(ctx.checkOut || defaultStayDates().checkOut)}" required></label>
+          <label class="form-label">Guests<input name="guests" type="number" min="1" max="20" value="${Number(ctx.guests || 2)}" required></label>
+          <label class="form-label">Rooms<input name="rooms" type="number" min="1" max="10" value="${Number(ctx.rooms || 1)}" required></label>
+          <label class="form-label">Guest name<input name="guestName" value="${escapeHtml(state.user?.name || '')}" required placeholder="Full name"></label>
+          <label class="form-label">Phone number<input name="guestPhone" placeholder="+91 98765 43210"></label>
+          <label class="form-label full-width">Special requests (optional)<input name="specialRequests" maxlength="600" placeholder="Early check-in, extra bed, dietary notes..."></label>
+        </div>
+        <div class="stay-booking-summary"><span id="bookingEstimateLabel">Estimate</span><strong id="bookingEstimateTotal">${money(stay.pricePerNight)}</strong></div>
+        <div class="form-error" id="bookingError" role="alert"></div>
+        <div class="form-actions">
+          <button type="button" class="small-action" id="checkStayAvailability">Check availability</button>
+          <button type="submit" class="button button-green">${state.user ? 'Confirm reservation' : 'Sign in to book'} <span>↗</span></button>
+        </div>
+      </form>` : ''}
+      <div id="bookingConfirmation"></div>
+    </div>
+  </article>`;
+  document.body.append(modal);
+  modal.querySelectorAll('[data-gallery-src]').forEach(img => img.addEventListener('click', () => {
+    modal.querySelector('#stayMainImage').src = img.dataset.gallerySrc;
+  }));
+  const form = modal.querySelector('#stayBookingForm');
+  function getSelectedRoom() { return rooms.find(r => r.id === selectedRoomId) || rooms[0]; }
+  function updateEstimate() {
+    if (!form) return;
+    const room = getSelectedRoom();
+    const inVal = form.elements.checkIn.value;
+    const outVal = form.elements.checkOut.value;
+    const roomCount = Math.max(1, Number(form.elements.rooms.value || 1));
+    const nights = inVal && outVal ? Math.max(0, Math.round((new Date(outVal) - new Date(inVal)) / 86400000)) : 0;
+    const label = modal.querySelector('#bookingEstimateLabel');
+    const total = modal.querySelector('#bookingEstimateTotal');
+    if (room && nights > 0) {
+      label.textContent = `${room.name} · ${nights} night${nights===1?'':'s'} × ${roomCount} room${roomCount===1?'':'s'} (${room.availableRooms} available)`;
+      total.textContent = money(room.pricePerNight * nights * roomCount);
+    } else {
+      label.textContent = 'Select valid check-in and check-out dates';
+      total.textContent = '—';
+    }
+  }
+  modal.querySelectorAll('[data-room-id]').forEach(card => card.addEventListener('click', () => {
+    selectedRoomId = Number(card.dataset.roomId);
+    modal.querySelectorAll('[data-room-id]').forEach(c => c.classList.toggle('selected', c === card));
+    updateEstimate();
+  }));
+  if (form) {
+    ['checkIn', 'checkOut', 'rooms'].forEach(name => form.elements[name].addEventListener('change', updateEstimate));
+    updateEstimate();
+    modal.querySelector('#checkStayAvailability').addEventListener('click', async () => {
+      const checkIn = form.elements.checkIn.value;
+      const checkOut = form.elements.checkOut.value;
+      const err = modal.querySelector('#bookingError');
+      err.textContent = '';
+      try {
+        const res = await api(`/stays/${stay.id}/availability?checkIn=${encodeURIComponent(checkIn)}&checkOut=${encodeURIComponent(checkOut)}`);
+        (res.rooms || []).forEach(updated => {
+          const local = rooms.find(r => r.id === updated.id);
+          if (local) local.availableRooms = updated.availableRooms;
+          const badge = modal.querySelector(`[data-room-id="${updated.id}"] .status-badge`);
+          if (badge) {
+            badge.textContent = updated.availableRooms > 0 ? `${updated.availableRooms} available` : 'Sold out';
+            badge.classList.toggle('cancelled', updated.availableRooms <= 0);
+          }
+        });
+        updateEstimate();
+        toastMessage(res.available ? 'Rooms are available for those dates.' : 'No rooms available for those dates.');
+      } catch (error) { err.textContent = error.message; }
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!state.user) { modal.remove(); openAuth('login'); return; }
+      if (state.user.role !== 'ROLE_USER') { modal.querySelector('#bookingError').textContent = 'Use a traveler account to book a stay.'; return; }
+      if (!form.reportValidity()) return;
+      const room = getSelectedRoom();
+      const raw = Object.fromEntries(new FormData(form));
+      const err = modal.querySelector('#bookingError');
+      err.textContent = '';
+      const btn = form.querySelector('button[type="submit"]');
+      btn.disabled = true;
+      try {
+        const booking = await api(`/stays/${stay.id}/bookings`, {
+          method: 'POST',
+          body: JSON.stringify({
+            roomTypeId: room.id,
+            checkIn: raw.checkIn,
+            checkOut: raw.checkOut,
+            guests: Number(raw.guests),
+            rooms: Number(raw.rooms),
+            guestName: raw.guestName.trim(),
+            guestPhone: (raw.guestPhone || '').trim(),
+            specialRequests: (raw.specialRequests || '').trim()
+          })
+        });
+        form.hidden = true;
+        modal.querySelector('#bookingConfirmation').innerHTML = `<div class="result-panel"><div class="eyebrow">RESERVATION CONFIRMED</div><h3>Booking ${escapeHtml(booking.bookingCode)}</h3><p>${escapeHtml(booking.stayName)} — ${escapeHtml(booking.roomName)} (${booking.rooms} room${booking.rooms===1?'':'s'}, ${booking.nights} night${booking.nights===1?'':'s'}) from ${escapeHtml(booking.checkIn)} to ${escapeHtml(booking.checkOut)}. Total: <strong>${money(booking.totalPrice)}</strong>.</p><div class="form-actions"><button type="button" class="button button-green" data-page="bookings">View my bookings <span>↗</span></button></div></div>`;
+        toastMessage('Reservation confirmed.');
+      } catch (error) {
+        err.textContent = error.message;
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  }
+}
+async function renderBookings() {
+  appView.innerHTML = `${pageHeading('MY RESERVATIONS', 'Your booked <em>stays.</em>', 'View confirmed reservations, booking codes, and manage cancellations.', '<button type="button" class="button button-green" data-page="stays">Browse stays <span>↗</span></button>')}<div id="bookingsContent"><div class="loading-line">Loading your bookings...</div></div>`;
+  const host = document.getElementById('bookingsContent');
+  try {
+    const items = await api('/bookings');
+    host.innerHTML = items.length ? `<div class="trip-list">${items.map(b => `<article class="trip-item"><div><div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><h3>${escapeHtml(b.stayName)}</h3><span class="status-badge ${b.status==='CANCELLED'?'cancelled':''}">${escapeHtml(b.status)}</span></div><p><strong>${escapeHtml(b.bookingCode)}</strong> · ${escapeHtml(b.roomName)} · ${b.rooms} room${b.rooms===1?'':'s'} · ${b.guests} guest${b.guests===1?'':'s'}</p><p>${escapeHtml(b.checkIn)} to ${escapeHtml(b.checkOut)} (${b.nights} night${b.nights===1?'':'s'}) · Total: <strong>${money(b.totalPrice)}</strong></p></div><div class="trip-item-actions">${b.status === 'CONFIRMED' ? `<button type="button" class="small-action danger" data-action="cancel-booking" data-id="${b.id}">Cancel booking</button>` : ''}</div></article>`).join('')}</div>` : '<div class="empty-state">No stay bookings yet. Explore approved stays to reserve a room.</div><button type="button" class="button button-green" data-page="stays">Find a stay <span>↗</span></button>';
+  } catch (error) {
+    host.innerHTML = (error.status === 401 || error.status === 403) ? signInPrompt('Sign in with your traveler account to view and manage your stay bookings.') : `<div class="result-panel">${escapeHtml(error.message)}</div>`;
+  }
+}
+async function renderAdminStays() {
+  if (!state.user || state.user.role !== 'ROLE_ADMIN') { openAuth('admin-login'); return; }
+  appView.innerHTML = adminShell('admin/stays', `<div class="section-heading"><div><div class="eyebrow">ACCOMMODATION CONTROL</div><h1 style="font-size:34px;margin-top:8px">Stay <em>management.</em></h1></div></div><div class="admin-subtabs"><button type="button" class="small-action active" data-stay-tab="listings">Listings &amp; rooms</button><button type="button" class="small-action" data-stay-tab="bookings">Guest bookings</button></div><div id="adminStaysContent"><div class="loading-line">Loading stays...</div></div>`);
+  const container = document.getElementById('adminStaysContent');
+  let activeTab = 'listings';
+  let editingStayId = null;
+  let places = [];
+  let stayTypes = ['Hotel', 'Resort', 'Homestay', 'Hostel', 'Villa', 'Guest House', 'Budget Lodge', 'Luxury Stay'];
+  try {
+    [places, stayTypes] = await Promise.all([api('/destinations'), api('/stays/types').catch(() => stayTypes)]);
+  } catch (error) { container.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; return; }
+
+  async function loadListings() {
+    try {
+      const items = await api('/admin/stays');
+      const editing = editingStayId ? items.find(s => s.id === editingStayId) : null;
+      container.innerHTML = `<form class="admin-form" id="stayAdminForm">
+        <div class="full"><strong>${editing ? `Edit stay: ${escapeHtml(editing.name)}` : 'Add a new accommodation listing'}</strong></div>
+        <label class="form-label">Destination<select name="destinationId" required>${places.map(p => `<option value="${p.id}" ${editing?.destinationId===p.id?'selected':''}>${escapeHtml(p.name)}</option>`).join('')}</select></label>
+        <label class="form-label">Stay name<input name="name" required value="${escapeHtml(editing?.name || '')}"></label>
+        <label class="form-label">Type<select name="type">${stayTypes.map(t => `<option value="${escapeHtml(t)}" ${editing?.type===t?'selected':''}>${escapeHtml(t)}</option>`).join('')}</select></label>
+        <label class="form-label">Locality<input name="locality" value="${escapeHtml(editing?.locality || '')}"></label>
+        <label class="form-label full">Address<input name="address" required value="${escapeHtml(editing?.address || '')}"></label>
+        <label class="form-label">Price / night (₹)<input name="pricePerNight" type="number" min="0" required value="${editing ? Number(editing.pricePerNight) : 2500}"></label>
+        <label class="form-label">Star rating (0-5)<input name="starRating" type="number" min="0" max="5" step="0.5" value="${editing ? Number(editing.starRating) : 4}"></label>
+        <label class="form-label">Guest rating (0-5)<input name="guestRating" type="number" min="0" max="5" step="0.1" value="${editing ? Number(editing.guestRating) : 4.5}"></label>
+        <label class="form-label">Amenities (comma-separated)<input name="amenities" value="${escapeHtml(editing?.amenityText || 'wifi,breakfast,parking')}"></label>
+        <label class="form-label full">Description<textarea name="description" required>${escapeHtml(editing?.description || '')}</textarea></label>
+        <label class="form-label full">Image URL<input name="imageUrl" type="url" placeholder="https://..." value="${escapeHtml(editing?.imageUrl || '')}"></label>
+        <label class="form-label full">Cancellation policy<input name="cancellationPolicy" value="${escapeHtml(editing?.cancellationPolicy || 'Free cancellation up to 48 hours before check-in.')}"></label>
+        ${editing ? '' : `<label class="form-label">Initial room type name<input name="roomName" value="Standard Double"></label><label class="form-label">Initial room count<input name="roomCount" type="number" min="1" value="6"></label>`}
+        <label class="form-label"><input type="checkbox" name="featured" ${editing?.featured ? 'checked' : ''}> Featured stay</label>
+        <div class="form-actions"><button class="button button-green" type="submit">${editing ? 'Save changes' : 'Add stay'}</button>${editing ? '<button type="button" class="small-action" id="cancelStayEdit">Cancel edit</button>' : ''}</div>
+      </form>
+      <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Stay</th><th>Destination</th><th>Type</th><th>Price</th><th>Rooms</th><th>Status</th><th>Actions</th></tr></thead><tbody>${items.map(s => `<tr>
+        <td><strong>${escapeHtml(s.name)}</strong></td>
+        <td>${escapeHtml(s.destinationName)}</td>
+        <td>${escapeHtml(s.type)}</td>
+        <td>${money(s.pricePerNight)}</td>
+        <td>${s.roomsCount ?? 0}</td>
+        <td><span class="status ${s.status==='APPROVED'?'':'disabled'}">${escapeHtml(s.status)}</span></td>
+        <td style="white-space:nowrap">
+          <button type="button" class="small-action" data-stay-action="edit" data-id="${s.id}">Edit</button>
+          <button type="button" class="small-action" data-stay-action="rooms" data-id="${s.id}" data-name="${escapeHtml(s.name)}">Rooms</button>
+          ${s.status !== 'APPROVED' ? `<button type="button" class="small-action" data-stay-action="status" data-status="APPROVED" data-id="${s.id}">Approve</button>` : `<button type="button" class="small-action" data-stay-action="status" data-status="REJECTED" data-id="${s.id}">Reject</button>`}
+          <button type="button" class="small-action danger" data-stay-action="delete" data-id="${s.id}">Delete</button>
+        </td>
+      </tr>`).join('')}</tbody></table></div>
+      <div id="adminStayRoomsPanel" style="margin-top:18px"></div>`;
+      const form = document.getElementById('stayAdminForm');
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const raw = Object.fromEntries(new FormData(form));
+        const payload = {
+          destinationId: Number(raw.destinationId),
+          name: raw.name.trim(),
+          type: raw.type,
+          description: raw.description.trim(),
+          address: raw.address.trim(),
+          locality: (raw.locality || '').trim(),
+          latitude: null,
+          longitude: null,
+          pricePerNight: Number(raw.pricePerNight),
+          starRating: Number(raw.starRating || 4),
+          guestRating: Number(raw.guestRating || 4.5),
+          amenities: (raw.amenities || '').trim(),
+          checkInTime: '14:00',
+          checkOutTime: '11:00',
+          cancellationPolicy: (raw.cancellationPolicy || '').trim(),
+          contactPhone: '+91-98765-43210',
+          contactEmail: 'stay@tripmate.ai',
+          featured: form.elements.featured.checked,
+          images: raw.imageUrl ? [raw.imageUrl.trim()] : [],
+          rooms: !editing && raw.roomName ? [{ name: raw.roomName.trim(), maxOccupancy: 2, totalRooms: Number(raw.roomCount || 6), availableRooms: Number(raw.roomCount || 6), pricePerNight: Number(raw.pricePerNight), facilities: 'WiFi, AC', bedType: 'Double', sizeSqm: 24 }] : []
+        };
+        try {
+          if (editing) {
+            await api('/admin/stays/' + editing.id, { method: 'PUT', body: JSON.stringify(payload) });
+            editingStayId = null;
+            toastMessage('Stay updated.');
+          } else {
+            const created = await api('/admin/stays', { method: 'POST', body: JSON.stringify(payload) });
+            await api('/admin/stays/' + created.id + '/status', { method: 'PATCH', body: JSON.stringify({ status: 'APPROVED' }) });
+            toastMessage('Stay added and approved.');
+          }
+          await loadListings();
+        } catch (error) { toastMessage(error.message); }
+      });
+      document.getElementById('cancelStayEdit')?.addEventListener('click', () => { editingStayId = null; loadListings(); });
+    } catch (error) { container.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
+  }
+
+  async function loadRoomsPanel(stayId, stayName) {
+    const panel = document.getElementById('adminStayRoomsPanel');
+    if (!panel) return;
+    try {
+      const roomList = await api('/admin/stays/' + stayId + '/rooms');
+      panel.innerHTML = `<div class="result-panel"><h3>Rooms for ${escapeHtml(stayName)}</h3>
+        <form class="admin-form" id="addRoomForm" style="margin-top:10px">
+          <label class="form-label">Room name<input name="name" required placeholder="Deluxe Room"></label>
+          <label class="form-label">Max occupancy<input name="maxOccupancy" type="number" min="1" value="2" required></label>
+          <label class="form-label">Total rooms<input name="totalRooms" type="number" min="1" value="5" required></label>
+          <label class="form-label">Available rooms<input name="availableRooms" type="number" min="0" value="5" required></label>
+          <label class="form-label">Price / night (₹)<input name="pricePerNight" type="number" min="0" value="3000" required></label>
+          <label class="form-label">Bed type<input name="bedType" value="King"></label>
+          <label class="form-label full">Facilities<input name="facilities" value="AC, WiFi, Breakfast"></label>
+          <div class="form-actions"><button type="submit" class="button button-green">Add room type</button></div>
+        </form>
+        <div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Name</th><th>Guests</th><th>Rooms</th><th>Price</th><th>Action</th></tr></thead><tbody>${roomList.map(r => `<tr><td>${escapeHtml(r.name)}</td><td>${r.maxOccupancy}</td><td>${r.availableRooms}/${r.totalRooms}</td><td>${money(r.pricePerNight)}</td><td><button type="button" class="small-action danger" data-room-delete="${r.id}" data-stay-id="${stayId}" data-stay-name="${escapeHtml(stayName)}">Delete</button></td></tr>`).join('')}</tbody></table></div></div>`;
+      document.getElementById('addRoomForm').addEventListener('submit', async event => {
+        event.preventDefault();
+        const raw = Object.fromEntries(new FormData(event.currentTarget));
+        try {
+          await api('/admin/stays/' + stayId + '/rooms', { method: 'POST', body: JSON.stringify({ name: raw.name.trim(), maxOccupancy: Number(raw.maxOccupancy), totalRooms: Number(raw.totalRooms), availableRooms: Number(raw.availableRooms), pricePerNight: Number(raw.pricePerNight), bedType: raw.bedType, facilities: raw.facilities, sizeSqm: 26 }) });
+          toastMessage('Room added.');
+          await loadRoomsPanel(stayId, stayName);
+        } catch (error) { toastMessage(error.message); }
+      });
+    } catch (error) { panel.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
+  }
+
+  async function loadBookings() {
+    try {
+      const rows = await api('/admin/stays/bookings');
+      container.innerHTML = rows.length ? `<div class="admin-table-wrap"><table class="admin-table"><thead><tr><th>Code</th><th>Traveler</th><th>Stay / Room</th><th>Dates</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody>${rows.map(b => `<tr>
+        <td><strong>${escapeHtml(b.bookingCode)}</strong></td>
+        <td>${escapeHtml(b.userName || b.guestName)}<br><small>${escapeHtml(b.userEmail || '')}</small></td>
+        <td>${escapeHtml(b.stayName)}<br><small>${escapeHtml(b.roomName)} · ${b.rooms} rm · ${b.guests} guest</small></td>
+        <td>${escapeHtml(b.checkIn)} → ${escapeHtml(b.checkOut)}</td>
+        <td>${money(b.totalPrice)}</td>
+        <td><span class="status ${b.status==='CONFIRMED'?'':'disabled'}">${escapeHtml(b.status)}</span></td>
+        <td>${b.status==='CONFIRMED' ? `<button type="button" class="small-action danger" data-booking-status="CANCELLED" data-id="${b.id}">Cancel</button>` : `<button type="button" class="small-action" data-booking-status="CONFIRMED" data-id="${b.id}">Re-confirm</button>`}</td>
+      </tr>`).join('')}</tbody></table></div>` : '<div class="empty-state">No guest stay bookings yet.</div>';
+    } catch (error) { container.innerHTML = `<div class="result-panel">${escapeHtml(error.message)}</div>`; }
+  }
+
+  appView.querySelectorAll('[data-stay-tab]').forEach(btn => btn.addEventListener('click', () => {
+    activeTab = btn.dataset.stayTab;
+    appView.querySelectorAll('[data-stay-tab]').forEach(b => b.classList.toggle('active', b === btn));
+    if (activeTab === 'listings') loadListings(); else loadBookings();
+  }));
+  container.addEventListener('click', async event => {
+    const stayBtn = event.target.closest('[data-stay-action]');
+    if (stayBtn) {
+      const { stayAction, id, status, name } = stayBtn.dataset;
+      try {
+        if (stayAction === 'edit') { editingStayId = Number(id); await loadListings(); }
+        if (stayAction === 'rooms') await loadRoomsPanel(Number(id), name);
+        if (stayAction === 'status') { await api('/admin/stays/' + id + '/status', { method: 'PATCH', body: JSON.stringify({ status }) }); await loadListings(); }
+        if (stayAction === 'delete' && confirm('Delete this stay, its rooms, and bookings?')) { await api('/admin/stays/' + id, { method: 'DELETE' }); await loadListings(); }
+      } catch (error) { toastMessage(error.message); }
+      return;
+    }
+    const delRoom = event.target.closest('[data-room-delete]');
+    if (delRoom && confirm('Delete this room type?')) {
+      try { await api('/admin/stays/rooms/' + delRoom.dataset.roomDelete, { method: 'DELETE' }); await loadRoomsPanel(Number(delRoom.dataset.stayId), delRoom.dataset.stayName); }
+      catch (error) { toastMessage(error.message); }
+      return;
+    }
+    const bookingBtn = event.target.closest('[data-booking-status]');
+    if (bookingBtn) {
+      try { await api('/admin/stays/bookings/' + bookingBtn.dataset.id + '/status', { method: 'PATCH', body: JSON.stringify({ status: bookingBtn.dataset.bookingStatus }) }); await loadBookings(); }
+      catch (error) { toastMessage(error.message); }
+    }
+  });
+  await loadListings();
+}
+
 async function openSharedTrip(code) {
   state.page = 'shared';
   homeView.hidden = true;
@@ -534,6 +1044,14 @@ document.addEventListener('click', async event => {
     const { action: name, id, code } = action.dataset;
     if (name === 'open-login') openAuth('login');
     if (name === 'save-destination') { event.stopPropagation(); await saveDestination(Number(id)); }
+    if (name === 'save-stay') { event.stopPropagation(); await toggleStayWishlist(Number(id)); }
+    if (name === 'open-stay') { event.stopPropagation(); await openStay(Number(id)); }
+    if (name === 'cancel-booking') {
+      if (confirm('Cancel this booking? Room availability will be released.')) {
+        try { await api(`/bookings/${id}/cancel`, { method: 'POST' }); toastMessage('Booking cancelled.'); renderBookings(); }
+        catch (error) { toastMessage(error.message); }
+      }
+    }
     if (name === 'save-trip') await saveTrip();
     if (name === 'update-trip') await updateTrip();
     if (name === 'delete-trip') await deleteTrip(Number(id));
@@ -560,7 +1078,6 @@ document.addEventListener('click', async event => {
 document.querySelectorAll('[data-auth-mode]').forEach(button => button.addEventListener('click', () => setAuthMode(button.dataset.authMode)));
 document.querySelectorAll('[data-close-modal]').forEach(button => button.addEventListener('click', closeAuth));
 authModal.querySelector('#authForm').addEventListener('submit', submitAuth);
-authModal.querySelector('.auth-panel').addEventListener('click', event => event.stopPropagation());
 document.querySelector('#accountButton').addEventListener('click', () => state.user
   ? setPage(state.user.role === 'ROLE_ADMIN' ? 'admin/dashboard' : 'user/dashboard')
   : openAuth('login'));
@@ -574,7 +1091,26 @@ document.querySelector('#heroSearchForm').addEventListener('submit', event => {
   setPage('explore');
   setTimeout(() => { const search = document.getElementById('exploreSearch'); if (search) { search.value = document.getElementById('heroSearch').value; refreshExplore(); } }, 0);
 });
-document.querySelectorAll('[data-auth-mode]').forEach(button => button.addEventListener('click', () => setAuthMode(button.dataset.authMode)));
+
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') {
+    if (authModal.classList.contains('open')) closeAuth();
+    else document.querySelector('.detail-shell')?.remove();
+  }
+});
+window.addEventListener('popstate', () => {
+  const path = location.pathname.replace(/^\//, '').replace(/\/$/, '');
+  if (path === 'login') { openAuth('login', { fromPopState: true }); return; }
+  if (path === 'register') { openAuth('register', { fromPopState: true }); return; }
+  if (path === 'admin/login') { openAuth('admin-login', { fromPopState: true }); return; }
+  if (authModal.classList.contains('open')) closeAuth(true);
+  if (!path) { setPage('home', { fromPopState: true }); return; }
+  if (path === 'stays' || path === 'bookings') { setPage(path, { fromPopState: true }); return; }
+  if (state.user && path.startsWith('admin/') && state.user.role === 'ROLE_ADMIN') { setPage(path, { fromPopState: true }); return; }
+  if (state.user && path === 'user/dashboard') { setPage('user/dashboard', { fromPopState: true }); return; }
+  if (state.user && path === 'user/profile') { setPage('profile', { fromPopState: true }); return; }
+  setPage('home', { fromPopState: true });
+});
 
 async function initialize() {
   try {
@@ -591,18 +1127,19 @@ async function initialize() {
   const sharedCode = new URLSearchParams(location.search).get('share');
   if (sharedCode) await openSharedTrip(sharedCode); else {
     const path = location.pathname.replace(/^\//, '').replace(/\/$/, '');
-    if (path === 'admin/login') openAuth('admin-login');
-    else if (path === 'register') openAuth('register');
-    else if (path === 'login') openAuth('login');
+    if (path === 'admin/login') openAuth('admin-login', { fromPopState: true });
+    else if (path === 'register') openAuth('register', { fromPopState: true });
+    else if (path === 'login') openAuth('login', { fromPopState: true });
+    else if (path === 'stays' || path === 'bookings') setPage(path, { fromPopState: true });
     else if (state.user && (path === 'admin/dashboard' || path.startsWith('admin/'))) {
-      if (state.user.role === 'ROLE_ADMIN') setPage(path);
-      else setPage('user/dashboard');
+      if (state.user.role === 'ROLE_ADMIN') setPage(path, { fromPopState: true });
+      else setPage('user/dashboard', { fromPopState: true });
     } else if (state.user && (path === 'user/dashboard' || path === 'user/profile')) {
-      setPage(path === 'user/profile' ? 'profile' : 'user/dashboard');
+      setPage(path === 'user/profile' ? 'profile' : 'user/dashboard', { fromPopState: true });
     } else if (!state.user && path.startsWith('admin/')) {
-      openAuth('admin-login');
+      openAuth('admin-login', { fromPopState: true });
     } else if (!state.user && path.startsWith('user/')) {
-      openAuth('login');
+      openAuth('login', { fromPopState: true });
     }
   }
 }

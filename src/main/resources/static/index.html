@@ -34,6 +34,7 @@
       <nav class="main-nav" aria-label="Main navigation">
         <button class="nav-link active" data-page="home">Home</button>
         <button class="nav-link" data-page="explore">Explore</button>
+        <button class="nav-link" data-page="stays">Stays</button>
         <button class="nav-link" data-page="planner">Plan a trip</button>
         <button class="nav-link nav-trips" data-page="trips">My trips</button>
       </nav>
@@ -265,12 +266,14 @@
           <div>
             <strong>Explore</strong
             ><button data-page="explore">Destinations</button
+            ><button data-page="stays">Stays</button
             ><button data-page="planner">Trip planner</button
             ><button data-page="budget">Budget guide</button>
           </div>
           <div>
             <strong>Your space</strong
             ><button data-page="trips">My trips</button
+            ><button data-page="bookings">My bookings</button
             ><button data-page="wishlist">Wishlist</button
             ><button data-page="profile">Profile</button>
           </div>
@@ -296,15 +299,15 @@
         aria-modal="true"
         aria-labelledby="authTitle"
       >
-        <button class="modal-close" data-close-modal aria-label="Close">
+        <button type="button" class="modal-close" data-close-modal aria-label="Close">
           ×
         </button>
         <div class="eyebrow">YOUR NEXT CHAPTER</div>
         <h2 id="authTitle">Welcome <em>back.</em></h2>
         <p id="authSubtitle">Sign in to keep your trips close.</p>
         <div class="auth-tabs">
-          <button class="auth-tab active" data-auth-mode="login">Sign in</button
-          ><button class="auth-tab" data-auth-mode="register">
+          <button type="button" class="auth-tab active" data-auth-mode="login">Sign in</button
+          ><button type="button" class="auth-tab" data-auth-mode="register">
             Create account
           </button>
         </div>

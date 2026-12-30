@@ -13,7 +13,10 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "reviews", uniqueConstraints = @UniqueConstraint(columnNames = {"user_id", "destination_id"}))
+@Table(name = "reviews", uniqueConstraints = {
+        @UniqueConstraint(name = "uq_review_user_destination", columnNames = {"user_id", "destination_id"}),
+        @UniqueConstraint(name = "uq_review_user_accommodation", columnNames = {"user_id", "accommodation_id"})
+})
 public class Review {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -23,9 +26,13 @@ public class Review {
     @JoinColumn(name = "user_id", nullable = false)
     private AppUser user;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "destination_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "destination_id")
     private Destination destination;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "accommodation_id")
+    private Accommodation accommodation;
 
     @Column(nullable = false)
     private int rating;
@@ -48,9 +55,17 @@ public class Review {
         this.comment = comment;
     }
 
+    public Review(AppUser user, Accommodation accommodation, int rating, String comment) {
+        this.user = user;
+        this.accommodation = accommodation;
+        this.rating = rating;
+        this.comment = comment;
+    }
+
     public Long getId() { return id; }
     public AppUser getUser() { return user; }
     public Destination getDestination() { return destination; }
+    public Accommodation getAccommodation() { return accommodation; }
     public int getRating() { return rating; }
     public String getComment() { return comment; }
     public boolean isVisible() { return visible; }

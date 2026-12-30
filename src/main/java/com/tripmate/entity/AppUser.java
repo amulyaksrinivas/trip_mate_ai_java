@@ -1,17 +1,19 @@
 package com.tripmate.entity;
 
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.userdetails.UserDetails;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.LocalDateTime;
-import java.util.Collection;
-import java.util.List;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 
 @Entity
 @Table(name = "users")
@@ -38,6 +40,17 @@ public class AppUser implements UserDetails {
     @Column(nullable = true)
     private Boolean accountStatus = true;
 
+    @Column(length = 30)
+    private String phone;
+
+    @Column(length = 100)
+    private String city;
+
+    @Column(length = 500)
+    private String avatarUrl;
+
+    private LocalDateTime lastLoginAt;
+
     protected AppUser() { }
 
     public AppUser(String name, String email, String password) {
@@ -62,6 +75,14 @@ public class AppUser implements UserDetails {
     public boolean isAccountStatus() { return accountStatus == null || accountStatus; }
     public void setAccountStatus(boolean accountStatus) { this.accountStatus = accountStatus; }
     public void setPassword(String password) { this.password = password; }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { this.phone = phone; }
+    public String getCity() { return city; }
+    public void setCity(String city) { this.city = city; }
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+    public LocalDateTime getLastLoginAt() { return lastLoginAt; }
+    public void setLastLoginAt(LocalDateTime lastLoginAt) { this.lastLoginAt = lastLoginAt; }
     @Override public String getPassword() { return password; }
     @Override public String getUsername() { return email; }
     @Override public Collection<? extends GrantedAuthority> getAuthorities() {

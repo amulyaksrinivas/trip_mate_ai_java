@@ -6,10 +6,12 @@ import java.util.Objects;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 
 @Configuration
 public class DataSeeder {
     @Bean
+    @Order(1)
     CommandLineRunner seedDestinations(DestinationRepository destinations) {
         return args -> {
                         var existing = destinations.findAll();
